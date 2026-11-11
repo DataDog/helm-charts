@@ -354,6 +354,13 @@ rules:
 - apiGroups:
   - datadoghq.com
   resources:
+  - extendeddaemonsets
+  verbs:
+  - get
+  - list
+- apiGroups:
+  - datadoghq.com
+  resources:
   - watermarkpodautoscalers
   verbs:
   - get
