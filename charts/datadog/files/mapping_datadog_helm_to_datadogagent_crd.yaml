@@ -445,6 +445,7 @@ datadog.gpuMonitoring.configureCgroupPerms: ""
 datadog.gpuMonitoring.enabled: ""
 datadog.gpuMonitoring.privilegedMode: ""
 datadog.gpuMonitoring.runtimeClassName: ""
+datadog.gpuMonitoring.vendor: spec.features.gpu.vendor
 datadog.helmCheck.collectEvents: spec.features.helmCheck.collectEvents
 datadog.helmCheck.enabled: spec.features.helmCheck.enabled
 datadog.helmCheck.valuesAsTags: ""
