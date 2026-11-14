@@ -1391,8 +1391,12 @@ datadog:
     # opt back in; expect it to be removed in a future release.
     enableEbpfProbes: false
 
-    # datadog.gpuMonitoring.runtimeClassName -- Runtime class name for the agent pods to get access to NVIDIA resources. Can be left empty to use the default runtime class.
+    # datadog.gpuMonitoring.runtimeClassName -- Runtime class name for the agent pods to get access to GPU resources. Set to `""` to use the default runtime class.
+    # With `vendor: amd`, `nvidia` is treated as no RuntimeClass.
     runtimeClassName: "nvidia"
+
+    # datadog.gpuMonitoring.vendor -- GPU vendor to monitor: `nvidia` or `amd` (Agent 7.86.0+). Unknown values fall back to `nvidia`. Not supported on GKE Autopilot or GDC.
+    vendor: "nvidia"
 
   # Software Bill of Materials configuration
   sbom:
