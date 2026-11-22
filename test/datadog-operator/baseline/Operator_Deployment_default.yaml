@@ -27,9 +27,9 @@ spec:
         ad.datadoghq.com/datadog-operator.init_configs: '[{}]'
         ad.datadoghq.com/datadog-operator.instances: |
           [{
-            "prometheus_url": "http://%%host%%:8383/metrics",
+            "openmetrics_endpoint": "http://%%host%%:8383/metrics",
             "namespace": "datadog.operator",
-            "metrics": ["*"]
+            "metrics": [".*"]
           }]
     spec:
       serviceAccountName: datadog-operator 
