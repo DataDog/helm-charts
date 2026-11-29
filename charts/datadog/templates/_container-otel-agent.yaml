@@ -76,6 +76,19 @@
     {{- end }}
     - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
       value: "60"
+    {{- $userEnvNames := list }}
+    {{- range (concat (.Values.datadog.env | default list) (.Values.agents.containers.otelAgent.env | default list)) }}
+    {{- $userEnvNames = append $userEnvNames .name }}
+    {{- end }}
+    {{- $userEnvNames = concat $userEnvNames (keys (.Values.datadog.envDict | default dict)) (keys (.Values.agents.containers.otelAgent.envDict | default dict)) }}
+    {{- if not (has "K8S_NODE_NAME" $userEnvNames) }}
+    # The node name, for the OpenTelemetry Collector components that only watch the objects of their node, such as the
+    # k8s_attributes processor (filter.node_from_env_var: K8S_NODE_NAME), as the OpenTelemetry Helm charts provide it.
+    - name: K8S_NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+    {{- end }}
     {{- if .Values.datadog.otelCollector.enabled }}
     - name: DD_OTELCOLLECTOR_ENABLED
       value: "true"
