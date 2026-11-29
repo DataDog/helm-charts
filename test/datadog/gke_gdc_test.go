@@ -45,6 +45,34 @@ func Test_gdcConfigs(t *testing.T) {
 			assertions: verifyDaemonsetGDCConstraints,
 		},
 		{
+			// GDC only runs the core agent container: enabling the OTel Collector logs with the file_log receiver
+			// renders no otel-agent container and no extra hostPath.
+			name: "otel collector logs with the file_log receiver",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":       "datadog-secret",
+					"datadog.appKeyExistingSecret":       "datadog-secret",
+					"datadog.logs.enabled":               "true",
+					"agents.image.doNotCheckTag":         "true",
+					"providers.gke.gdc":                  "true",
+					"datadog.otelCollector.enabled":      "true",
+					"datadog.otelCollector.logs.enabled": "true",
+				},
+				OverridesJson: map[string]string{"datadog.otelCollector.config": otelFileLogReceiverConfigJSON},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				_, hasOtelAgent := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+				assert.False(t, hasOtelAgent, "GDC must not render the otel-agent container")
+			},
+		},
+		{
 			name: "service discovery disabled",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

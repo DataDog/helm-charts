@@ -55,6 +55,44 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 			},
 		},
 		{
+			// The legacy allowlist doesn't permit the otel-agent container, which the chart only renders when
+			// datadog.otelCollector.enabled is set (disabled by default). This case only checks that the log
+			// directories that the file_log receiver adds stay within the allowed hostPaths, with matching volumes.
+			name: "otel collector logs with the file_log receiver keep allowed hostPaths",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":       "datadog-secret",
+					"datadog.appKeyExistingSecret":       "datadog-secret",
+					"providers.gke.autopilot":            "true",
+					"datadog.otelCollector.enabled":      "true",
+					"datadog.otelCollector.logs.enabled": "true",
+				},
+				OverridesJson: map[string]string{"datadog.otelCollector.config": otelFileLogReceiverConfigJSON},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				volumeNames := common.GetVolumeNames(ds)
+				for _, volume := range ds.Spec.Template.Spec.Volumes {
+					if volume.HostPath != nil {
+						_, allowed := allowlistedV2WorkloadExemptedHostPaths[volume.HostPath.Path]
+						assert.True(t, allowed, fmt.Sprintf("volume %q uses hostPath %q which is not allowed in AllowlistedV2Workload mode", volume.Name, volume.HostPath.Path))
+					}
+				}
+				for _, container := range ds.Spec.Template.Spec.Containers {
+					for _, vm := range container.VolumeMounts {
+						assert.True(t, common.Contains(vm.Name, volumeNames),
+							fmt.Sprintf("container %q has volumeMount %q with no matching volume", container.Name, vm.Name))
+					}
+				}
+				assertOtelAgentLogHostPathMounts(t, ds, allowlistedV2WorkloadExemptedHostPaths)
+			},
+		},
+		{
 			name: "service discovery disabled",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

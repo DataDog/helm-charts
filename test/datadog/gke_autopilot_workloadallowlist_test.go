@@ -1,6 +1,7 @@
 package datadog
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/DataDog/helm-charts/test/common"
 	"github.com/stretchr/testify/assert"
@@ -57,6 +58,13 @@ var workloadAllowlistExemptedHostPaths = map[string]interface{}{
 	"/etc/dnf/vars":    nil,
 	"/etc/rhsm":        nil,
 }
+
+// otelFileLogReceiverConfigJSON is an OpenTelemetry Collector configuration with a file_log receiver, as a JSON string
+// for --set-json, shared by the GKE constraint tests of the OTel Collector log volumes.
+var otelFileLogReceiverConfigJSON = func() string {
+	config, _ := json.Marshal("receivers:\n  file_log:\n    include: [/var/log/pods/*/*/*.log]\n")
+	return string(config)
+}()
 
 // Test_autopilotWorkloadAllowlistConfigs tests GKE Autopilot with WorkloadAllowlist.
 // HELM_FORCE_RENDER=true simulates a cluster with WorkloadAllowlist CRDs available
@@ -179,6 +187,33 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 				common.Unmarshal(t, manifest, &ds)
 				requireContainerNames(t, ds, "agent", "process-agent", "system-probe")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+			},
+		},
+		{
+			// OTel Collector logs with the file_log receiver: the otel-agent container mounts the pod and container
+			// log directories, which must stay within the WorkloadAllowlist hostPaths.
+			name: "otel collector logs with the file_log receiver",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER":  "true",
+					"datadog.apiKeyExistingSecret":       "datadog-secret",
+					"datadog.appKeyExistingSecret":       "datadog-secret",
+					"providers.gke.autopilot":            "true",
+					"datadog.otelCollector.enabled":      "true",
+					"datadog.otelCollector.logs.enabled": "true",
+				},
+				OverridesJson: map[string]string{"datadog.otelCollector.config": otelFileLogReceiverConfigJSON},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				requireContainerNames(t, ds, "agent", "system-probe", "otel-agent")
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assertOtelAgentLogHostPathMounts(t, ds, workloadAllowlistExemptedHostPaths)
 			},
 		},
 		{
@@ -367,5 +402,31 @@ func verifyAutopilotWorkloadAllowlistConstraints(t *testing.T, manifest string) 
 			assert.True(t, common.Contains(vm.Name, volumeNames),
 				fmt.Sprintf("init container %q has volumeMount %q with no matching volume", initContainer.Name, vm.Name))
 		}
+	}
+}
+
+// assertOtelAgentLogHostPathMounts checks that the otel-agent container mounts the pod and container log directories,
+// and that the hostPaths of its log volumes are in allowedHostPaths.
+func assertOtelAgentLogHostPathMounts(t *testing.T, ds appsv1.DaemonSet, allowedHostPaths map[string]interface{}) {
+	otelAgentContainer, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+	if !assert.True(t, ok, "otel-agent container not found") {
+		return
+	}
+	hostPathsByVolume := map[string]string{}
+	for _, volume := range ds.Spec.Template.Spec.Volumes {
+		if volume.HostPath != nil {
+			hostPathsByVolume[volume.Name] = volume.HostPath.Path
+		}
+	}
+	mountPaths := map[string]bool{}
+	for _, mount := range otelAgentContainer.VolumeMounts {
+		mountPaths[mount.MountPath] = true
+		if hostPath, isHostPath := hostPathsByVolume[mount.Name]; isHostPath {
+			_, allowed := allowedHostPaths[hostPath]
+			assert.True(t, allowed, fmt.Sprintf("otel-agent mounts hostPath %q, which isn't allowed", hostPath))
+		}
+	}
+	for _, path := range []string{"/var/log/pods", "/var/log/containers"} {
+		assert.True(t, mountPaths[path], fmt.Sprintf("otel-agent doesn't mount %s", path))
 	}
 }
