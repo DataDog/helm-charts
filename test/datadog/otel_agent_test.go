@@ -1,6 +1,7 @@
 package datadog
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -860,4 +861,52 @@ func verifyAgentImage(t *testing.T, manifest string, expectedImage string) {
 	assert.True(t, ok, "should find otel-agent container")
 
 	assert.Equal(t, expectedImage, agentContainer.Image, "should use exact expected agent image")
+}
+
+func Test_otelAgentFileLogVolumeMounts(t *testing.T) {
+	tests := []struct {
+		name       string
+		receivers  string
+		wantMounts bool
+	}{
+		{name: "file_log", receivers: "  file_log:\n    include: [/var/log/pods/*/*/*.log]\n", wantMounts: true},
+		{name: "file_log with a name", receivers: "  file_log/pods: {}\n", wantMounts: true},
+		{name: "deprecated filelog", receivers: "  filelog: {}\n", wantMounts: true},
+		{name: "deprecated filelog with a name", receivers: "  filelog/pods: {}\n", wantMounts: true},
+		{name: "other receiver", receivers: "  otlp: {}\n", wantMounts: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config, err := json.Marshal("receivers:\n" + tt.receivers)
+			assert.Nil(t, err)
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":       "datadog-secret",
+					"datadog.appKeyExistingSecret":       "datadog-secret",
+					"datadog.otelCollector.enabled":      "true",
+					"datadog.otelCollector.logs.enabled": "true",
+				},
+				OverridesJson: map[string]string{"datadog.otelCollector.config": string(config)},
+			})
+			assert.Nil(t, err, "couldn't render template")
+
+			var daemonset appsv1.DaemonSet
+			common.Unmarshal(t, manifest, &daemonset)
+			otelAgentContainer, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, "otel-agent")
+			assert.True(t, ok)
+
+			mountPaths := map[string]bool{}
+			for _, mount := range otelAgentContainer.VolumeMounts {
+				mountPaths[mount.MountPath] = true
+			}
+			for _, path := range []string{"/var/log/pods", "/var/log/containers"} {
+				assert.Equal(t, tt.wantMounts, mountPaths[path], "volume mount %s", path)
+			}
+		})
+	}
 }
