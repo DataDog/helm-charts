@@ -182,6 +182,31 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			},
 		},
 		{
+			// OTel Collector: the otel-agent container gets the K8S_NODE_NAME env var, from spec.nodeName, and no new
+			// volume, hostPath, or hostPort.
+			name: "otel collector with K8S_NODE_NAME",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.otelCollector.enabled":     "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				requireContainerNames(t, ds, "agent", "system-probe", "otel-agent")
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assertOtelAgentK8sNodeNameEnv(t, ds)
+			},
+		},
+		{
 			// Packet capture requested without the runner: nothing is added for it.
 			name: "packet capture without private action runner",
 			command: common.HelmCommand{
@@ -368,4 +393,23 @@ func verifyAutopilotWorkloadAllowlistConstraints(t *testing.T, manifest string) 
 				fmt.Sprintf("init container %q has volumeMount %q with no matching volume", initContainer.Name, vm.Name))
 		}
 	}
+}
+
+// assertOtelAgentK8sNodeNameEnv checks that the otel-agent container defines K8S_NODE_NAME once, from spec.nodeName.
+func assertOtelAgentK8sNodeNameEnv(t *testing.T, ds appsv1.DaemonSet) {
+	otelAgentContainer, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+	if !assert.True(t, ok, "otel-agent container not found") {
+		return
+	}
+	count := 0
+	for _, envVar := range otelAgentContainer.Env {
+		if envVar.Name != "K8S_NODE_NAME" {
+			continue
+		}
+		count++
+		if assert.NotNil(t, envVar.ValueFrom) && assert.NotNil(t, envVar.ValueFrom.FieldRef) {
+			assert.Equal(t, "spec.nodeName", envVar.ValueFrom.FieldRef.FieldPath)
+		}
+	}
+	assert.Equal(t, 1, count, "K8S_NODE_NAME must be defined once in the otel-agent container")
 }
