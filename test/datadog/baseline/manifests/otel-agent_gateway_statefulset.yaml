@@ -2100,6 +2100,10 @@ spec:
               value: "5009"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "60"
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: DD_OTELCOLLECTOR_ENABLED
               value: "true"
             - name: DD_OTEL_STANDALONE

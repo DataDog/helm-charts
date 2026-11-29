@@ -861,3 +861,75 @@ func verifyAgentImage(t *testing.T, manifest string, expectedImage string) {
 
 	assert.Equal(t, expectedImage, agentContainer.Image, "should use exact expected agent image")
 }
+
+func Test_otelAgentK8sNodeName(t *testing.T) {
+	tests := []struct {
+		name          string
+		overrides     map[string]string
+		expectedValue string
+		expectedField string
+	}{
+		{
+			name:          "K8S_NODE_NAME from spec.nodeName by default",
+			overrides:     map[string]string{},
+			expectedField: "spec.nodeName",
+		},
+		{
+			name: "K8S_NODE_NAME defined by the user in agents.containers.otelAgent.env isn't duplicated",
+			overrides: map[string]string{
+				"agents.containers.otelAgent.env[0].name":  "K8S_NODE_NAME",
+				"agents.containers.otelAgent.env[0].value": "custom",
+			},
+			expectedValue: "custom",
+		},
+		{
+			name: "K8S_NODE_NAME defined by the user in datadog.envDict isn't duplicated",
+			overrides: map[string]string{
+				"datadog.envDict.K8S_NODE_NAME": "custom",
+			},
+			expectedValue: "custom",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides := map[string]string{
+				"datadog.apiKeyExistingSecret":  "datadog-secret",
+				"datadog.appKeyExistingSecret":  "datadog-secret",
+				"datadog.otelCollector.enabled": "true",
+			}
+			for k, v := range tt.overrides {
+				overrides[k] = v
+			}
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides:   overrides,
+			})
+			assert.Nil(t, err, "couldn't render template")
+
+			var daemonset appsv1.DaemonSet
+			common.Unmarshal(t, manifest, &daemonset)
+			otelAgentContainer, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, "otel-agent")
+			assert.True(t, ok)
+
+			count := 0
+			for _, envVar := range otelAgentContainer.Env {
+				if envVar.Name != "K8S_NODE_NAME" {
+					continue
+				}
+				count++
+				if tt.expectedField != "" {
+					if assert.NotNil(t, envVar.ValueFrom) && assert.NotNil(t, envVar.ValueFrom.FieldRef) {
+						assert.Equal(t, tt.expectedField, envVar.ValueFrom.FieldRef.FieldPath)
+					}
+				} else {
+					assert.Equal(t, tt.expectedValue, envVar.Value)
+				}
+			}
+			assert.Equal(t, 1, count, "K8S_NODE_NAME must be defined once in the otel-agent container")
+		})
+	}
+}
