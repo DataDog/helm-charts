@@ -497,13 +497,15 @@ Return env var settings for Core Agent when Data Plane feature is enabled
 {{- end -}}
 
 {{/*
-Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole
+Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole.
+The Kubernetes Attributes Processor is named k8s_attributes, with the deprecated alias k8sattributes, and its ID can
+have a /<name> suffix, such as k8s_attributes/pods.
 */}}
 {{- define "should-add-otel-agent-k8sattributes-rules" -}}
 {{- $return := false }}
 {{- $config := .Values.datadog.otelCollector.config | default "" | fromYaml }}
 {{- range $key, $val := $config.processors }}
-  {{- if hasPrefix "k8sattributes" $key }}
+  {{- if has (index (splitList "/" $key) 0) (list "k8s_attributes" "k8sattributes") }}
     {{- if or (empty $val) (empty $val.passthrough) }}
       {{- $return = true }}
     {{- end }}
@@ -514,13 +516,15 @@ Return true if k8sattributes RBAC rules should be added to the OTel Agent Cluste
 
 
 {{/*
-Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole in Gateway
+Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole in Gateway.
+The Kubernetes Attributes Processor is named k8s_attributes, with the deprecated alias k8sattributes, and its ID can
+have a /<name> suffix, such as k8s_attributes/pods.
 */}}
 {{- define "should-add-otel-agent-gateway-k8sattributes-rules" -}}
 {{- $return := false }}
 {{- $config := .Values.otelAgentGateway.config | default "" | fromYaml }}
 {{- range $key, $val := $config.processors }}
-  {{- if hasPrefix "k8sattributes" $key }}
+  {{- if has (index (splitList "/" $key) 0) (list "k8s_attributes" "k8sattributes") }}
     {{- if or (empty $val) (empty $val.passthrough) }}
       {{- $return = true }}
     {{- end }}

@@ -1,6 +1,8 @@
 package datadog
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -860,4 +862,57 @@ func verifyAgentImage(t *testing.T, manifest string, expectedImage string) {
 	assert.True(t, ok, "should find otel-agent container")
 
 	assert.Equal(t, expectedImage, agentContainer.Image, "should use exact expected agent image")
+}
+
+func Test_otelAgentK8sAttributesRBAC(t *testing.T) {
+	tests := []struct {
+		name       string
+		gateway    bool
+		processors string
+		wantRole   bool
+	}{
+		{name: "k8s_attributes", processors: "  k8s_attributes: {}\n", wantRole: true},
+		{name: "k8s_attributes with a name", processors: "  k8s_attributes/pods: {}\n", wantRole: true},
+		{name: "deprecated k8sattributes", processors: "  k8sattributes: {}\n", wantRole: true},
+		{name: "deprecated k8sattributes with a name", processors: "  k8sattributes/pods: {}\n", wantRole: true},
+		{name: "k8s_attributes in passthrough mode", processors: "  k8s_attributes:\n    passthrough: true\n", wantRole: false},
+		{name: "other processor", processors: "  batch: {}\n", wantRole: false},
+		{name: "gateway k8s_attributes", gateway: true, processors: "  k8s_attributes: {}\n", wantRole: true},
+		{name: "gateway deprecated k8sattributes", gateway: true, processors: "  k8sattributes: {}\n", wantRole: true},
+		{name: "gateway other processor", gateway: true, processors: "  batch: {}\n", wantRole: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config, err := json.Marshal("processors:\n" + tt.processors)
+			assert.Nil(t, err)
+			configKey, roleName := "datadog.otelCollector.config", "datadog-otel-agent"
+			overrides := map[string]string{
+				"datadog.apiKeyExistingSecret":  "datadog-secret",
+				"datadog.appKeyExistingSecret":  "datadog-secret",
+				"datadog.otelCollector.enabled": "true",
+			}
+			if tt.gateway {
+				configKey, roleName = "otelAgentGateway.config", "datadog-otel-agent-gateway"
+				overrides["otelAgentGateway.enabled"] = "true"
+			}
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName:   "datadog",
+				ChartPath:     "../../charts/datadog",
+				Values:        []string{"../../charts/datadog/values.yaml"},
+				Overrides:     overrides,
+				OverridesJson: map[string]string{configKey: string(config)},
+			})
+			assert.Nil(t, err, "couldn't render template")
+
+			found := false
+			for _, doc := range strings.Split(manifest, "\n---") {
+				if strings.Contains(doc, "\nkind: ClusterRole\n") && strings.Contains(doc, "\n  name: "+roleName+"\n") {
+					found = true
+					assert.Contains(t, doc, `resources: ["pods", "namespaces"]`)
+				}
+			}
+			assert.Equal(t, tt.wantRole, found, "ClusterRole %s", roleName)
+		})
+	}
 }
