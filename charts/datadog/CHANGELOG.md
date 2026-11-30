@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.279.0
+
+* Add `datadog.kueue.events.enabled` and `datadog.kaiScheduler.events.enabled` to send the Kueue Workload and KAI PodGroup events from the Cluster Agent leader (`job_scheduler_events` check, requires Cluster Agent 7.87.0+). The Kueue check is then configured with `collect_workload_events: false`. The chart does not configure the `kai_scheduler` check: set `collect_podgroup_events: false` on your own instances.
+
 ## 3.278.0
 
 * Enable the Cluster Agent Private Action Runner's built-in Kubernetes remediation actions when `clusterAgent.privateActionRunner.k8sRemediationEnabled` is true, in addition to granting their RBAC. Extend remediation permissions for deployment rollback, StatefulSets, pod deletion, autoscalers, Jobs, and CronJobs. Requires a Cluster Agent image supporting `private_action_runner.kubernetes_remediations_enabled`.
