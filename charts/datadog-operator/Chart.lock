@@ -1,6 +1,6 @@
 dependencies:
 - name: datadog-crds
   repository: https://helm.datadoghq.com
-  version: 2.27.0-dev.1
-digest: sha256:defe5d585b3c14e47725bc711877a18d302a1a2e7aa7cf2a29ab3ae1346b51d0
-generated: "2026-11-23T12:29:38.720316905Z"
+  version: 2.27.0-dev.2
+digest: sha256:d3efbc227241f3be76f42c465b6dc09c32a75fc40d840b9d217cbbba875d4473
+generated: "2026-12-01T12:13:41.919467054Z"
