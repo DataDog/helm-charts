@@ -1522,6 +1522,35 @@ spec:
                               type: object
                           type: object
                       type: object
+                    privateActionRunner:
+                      properties:
+                        actionsAllowlist:
+                          items:
+                            type: string
+                          type: array
+                        clusterAgent:
+                          properties:
+                            actionsAllowlist:
+                              items:
+                                type: string
+                              type: array
+                            enabled:
+                              type: boolean
+                          type: object
+                        enabled:
+                          type: boolean
+                        kubernetesRemediationsEnabled:
+                          type: boolean
+                        nodeAgent:
+                          properties:
+                            actionsAllowlist:
+                              items:
+                                type: string
+                              type: array
+                            enabled:
+                              type: boolean
+                          type: object
+                      type: object
                     processDiscovery:
                       properties:
                         enabled:
@@ -6239,6 +6268,35 @@ spec:
                                           type: object
                                       type: object
                                   type: object
+                              type: object
+                          type: object
+                        privateActionRunner:
+                          properties:
+                            actionsAllowlist:
+                              items:
+                                type: string
+                              type: array
+                            clusterAgent:
+                              properties:
+                                actionsAllowlist:
+                                  items:
+                                    type: string
+                                  type: array
+                                enabled:
+                                  type: boolean
+                              type: object
+                            enabled:
+                              type: boolean
+                            kubernetesRemediationsEnabled:
+                              type: boolean
+                            nodeAgent:
+                              properties:
+                                actionsAllowlist:
+                                  items:
+                                    type: string
+                                  type: array
+                                enabled:
+                                  type: boolean
                               type: object
                           type: object
                         processDiscovery:
