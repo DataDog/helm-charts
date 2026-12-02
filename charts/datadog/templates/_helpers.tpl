@@ -680,6 +680,84 @@ Return secret name to be used based on provided values.
 {{- default $fullName .Values.datadog.apiKeyExistingSecret | quote -}}
 {{- end -}}
 
+{{- define "datadog.workloadIdentity.enabled" -}}
+{{- if and .Values.datadog.workloadIdentity .Values.datadog.workloadIdentity.enabled -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{/*
+Return true when the chart has a way to authenticate the Agents: an API key, an existing secret, or workload identity.
+*/}}
+{{- define "datadog.credentials-configured" -}}
+{{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (eq (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.mountPath" -}}/var/run/secrets/datadoghq.com/workload-identity{{- end -}}
+
+{{- define "datadog.workloadIdentity.volume" -}}
+- name: datadog-workload-identity
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ printf "datadog/%s" .Values.datadog.workloadIdentity.orgUUID | quote }}
+          expirationSeconds: {{ .Values.datadog.workloadIdentity.expirationSeconds | int64 }}
+          path: token
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.volumeMount" -}}
+- name: datadog-workload-identity
+  mountPath: {{ include "datadog.workloadIdentity.mountPath" . }}
+  readOnly: true
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.env" -}}
+- name: DD_DELEGATED_AUTH_PROVIDER
+  value: oidc
+- name: DD_DELEGATED_AUTH_ORG_UUID
+  value: {{ .Values.datadog.workloadIdentity.orgUUID | quote }}
+- name: DD_DELEGATED_AUTH_OIDC_TOKEN_FILE
+  value: {{ printf "%s/token" (include "datadog.workloadIdentity.mountPath" .) | quote }}
+- name: DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS
+  value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | quote }}
+{{- end -}}
+
+{{/*
+Return the API key env var, or the workload identity env vars that replace it.
+*/}}
+{{- define "datadog.credentials-env" -}}
+{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
+{{ include "datadog.workloadIdentity.env" . }}
+{{- else -}}
+- name: DD_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ template "datadog.apiSecretName" . }}
+      key: api-key
+{{- end -}}
+{{- end -}}
+
+{{- define "check-workload-identity" -}}
+{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
+{{- if not .Values.datadog.workloadIdentity.orgUUID -}}
+{{- fail "datadog.workloadIdentity.enabled requires datadog.workloadIdentity.orgUUID." -}}
+{{- end -}}
+{{- if ne .Values.targetSystem "linux" -}}
+{{- fail "datadog.workloadIdentity is only supported on Linux nodes." -}}
+{{- end -}}
+{{- if or .Values.datadog.otelCollector.enabled .Values.otelAgentGateway.enabled -}}
+{{- fail "datadog.workloadIdentity does not support the OTel collector or gateway yet: they read DD_API_KEY directly." -}}
+{{- end -}}
+{{- if lt (.Values.datadog.workloadIdentity.expirationSeconds | int64) 600 -}}
+{{- fail "datadog.workloadIdentity.expirationSeconds must be at least 600." -}}
+{{- end -}}
+{{- if and .Values.agents.enabled (not .Values.agents.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-agent-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Agent 7.88.0 or newer. Set agents.image.tag, or set agents.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- if and .Values.clusterAgent.enabled (not .Values.clusterAgent.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Cluster Agent 7.88.0 or newer. Set clusterAgent.image.tag, or set clusterAgent.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 Return secret name to be used based on provided values.
 */}}

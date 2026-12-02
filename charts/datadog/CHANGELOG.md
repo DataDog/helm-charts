@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.282.0
+
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (audience `datadog/<orgUUID>`) instead of an API key (Workload Identity Federation). When enabled, the chart does not create the API key Secret or set `DD_API_KEY`. Requires Agent and Cluster Agent 7.88.0+ and Linux nodes; not yet supported with the OTel collector or gateway.
+
 ## 3.281.0
 
 * Add `datadog.gpuMonitoring.tracing.enabled` to inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` through the Cluster Agent admission controller (`DD_GPU_TRACING_ENABLED`, requires Cluster Agent 7.85.0+ and `datadog.gpuMonitoring.enabled`). `datadog.gpuMonitoring.tracing.ddTraceVersions` selects the injected tracer versions (`DD_GPU_TRACING_TRACER_VERSIONS`).

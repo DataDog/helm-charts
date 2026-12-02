@@ -1,6 +1,7 @@
 {{- template "check-version" . }}
+{{- template "check-workload-identity" . }}
 {{- if .Values.agents.enabled }}
-{{- if (or (.Values.datadog.apiKeyExistingSecret) (.Values.datadog.apiKey)) }}
+{{- if eq (include "datadog.credentials-configured" .) "true" }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -192,6 +193,9 @@ spec:
           {{ include "system-probe-init" . | nindent 6 }}
         {{- end }}
       volumes:
+      {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+      {{- include "datadog.workloadIdentity.volume" . | nindent 6 }}
+      {{- end }}
       {{- if (not .Values.providers.gke.autopilot) }}
       - name: auth-token
         emptyDir: {}
