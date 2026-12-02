@@ -54,6 +54,9 @@
     {{- include "additional-env-entries" .Values.agents.containers.agentDataPlane.env | indent 4 }}
     {{- include "additional-env-dict-entries" .Values.agents.containers.agentDataPlane.envDict | indent 4 }}
   volumeMounts:
+    {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+    {{- include "datadog.workloadIdentity.volumeMount" . | nindent 4 }}
+    {{- end }}
     {{- if eq .Values.targetSystem "linux" }}
     - name: tmpdir
       mountPath: /tmp

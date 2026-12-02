@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.280.0
+
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (audience `datadog/<orgUUID>`) instead of an API key (Workload Identity Federation). When enabled, the chart does not create the API key Secret or set `DD_API_KEY`. Requires Agent and Cluster Agent 7.88.0+ and Linux nodes; not yet supported with the OTel collector or gateway.
+
 ## 3.279.0
 
 * Add `datadog.kueue.events.enabled` and `datadog.kaiScheduler.events.enabled` to send the Kueue Workload and KAI PodGroup events from the Cluster Agent leader (`job_scheduler_events` check, requires Cluster Agent 7.87.0+). The Kueue check is then configured with `collect_workload_events: false`. The chart does not configure the `kai_scheduler` check: set `collect_podgroup_events: false` on your own instances.

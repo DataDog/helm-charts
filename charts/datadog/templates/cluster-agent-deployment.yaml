@@ -1,4 +1,5 @@
 {{- template "check-dca-version" . }}
+{{- template "check-workload-identity" . }}
 {{- if eq (include "should-deploy-cluster-agent" .) "true" }}
 apiVersion: apps/v1
 kind: Deployment
@@ -179,12 +180,16 @@ spec:
           - name: DD_HEALTH_PORT
           {{- $healthPort := .Values.clusterAgent.healthPort }}
             value: {{ $healthPort | quote }}
+          {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+          {{- include "datadog.workloadIdentity.env" . | nindent 10 }}
+          {{- else }}
           - name: DD_API_KEY
             valueFrom:
               secretKeyRef:
                 name: {{ template "datadog.apiSecretName" . }}
                 key: api-key
                 optional: true
+          {{- end }}
           {{- include "components-common-env" . | nindent 10 }}
           {{- include "language-detection-common-env" . | nindent 10 }}
           {{- if or .Values.datadog.appKey .Values.datadog.appKeyExistingSecret }}
@@ -649,6 +654,9 @@ spec:
 {{ toYaml .Values.clusterAgent.containers.clusterAgent.securityContext | indent 10 }}
 {{- end }}
         volumeMounts:
+          {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+          {{- include "datadog.workloadIdentity.volumeMount" . | nindent 10 }}
+          {{- end }}
           - name: datadogrun
             mountPath: /opt/datadog-agent/run
             readOnly: false
@@ -688,6 +696,9 @@ spec:
           - name: config
             mountPath: /etc/datadog-agent
       volumes:
+        {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+        {{- include "datadog.workloadIdentity.volume" . | nindent 8 }}
+        {{- end }}
         - name: datadogrun
           emptyDir: {}
         - name: varlog

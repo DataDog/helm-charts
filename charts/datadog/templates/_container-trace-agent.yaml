@@ -88,6 +88,9 @@
       value: "true"
     {{- end }}
   volumeMounts:
+    {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+    {{- include "datadog.workloadIdentity.volumeMount" . | nindent 4 }}
+    {{- end }}
     - name: config
       mountPath: {{ template "datadog.confPath" . }}
       readOnly: true
