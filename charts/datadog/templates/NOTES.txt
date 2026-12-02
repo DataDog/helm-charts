@@ -1,9 +1,13 @@
-{{- if (or (.Values.datadog.apiKeyExistingSecret) (.Values.datadog.apiKey)) }}
+{{- if eq (include "datadog.credentials-configured" .) "true" }}
 Datadog agents are spinning up on each node in your cluster. After a few
 minutes, you should see your agents starting in your event stream:
     https://app.datadoghq.com/event/explorer
 
-  {{- if .Values.datadog.apiKeyExistingSecret }}
+  {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+Agents authenticate with a projected service account token (audience
+'datadog/{{ .Values.datadog.workloadIdentity.orgUUID }}') instead of an API key. Register this
+cluster's service account issuer with Datadog and map the Agent service accounts to the organization.
+  {{- else if .Values.datadog.apiKeyExistingSecret }}
 You disabled creation of Secret containing API key, therefore it is expected
 that you create Secret named '{{ .Values.datadog.apiKeyExistingSecret }}' which includes a key called 'api-key' containing the API key.
   {{- end }}

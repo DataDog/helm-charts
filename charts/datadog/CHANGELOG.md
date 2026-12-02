@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.288.0
+
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (audience `datadog/<orgUUID>`) instead of an API key (Workload Identity Federation). When enabled, the chart does not create the API key Secret or set `DD_API_KEY`. Requires Agent and Cluster Agent 7.88.0+ and Linux nodes; not yet supported with the OTel collector or gateway.
+
 ## 3.287.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.2 ([#3176](https://github.com/DataDog/helm-charts/pull/3176)).
