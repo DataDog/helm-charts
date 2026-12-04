@@ -189,25 +189,32 @@ amd: ">=7.86.0-0"
 {{- end -}}
 
 {{/*
-Return the GPU vendor to configure: datadog.gpuMonitoring.vendor if it is known and the Agent supports it,
-otherwise nvidia. agents.image.doNotCheckTag skips the version check, and any other tag that is not a version
-fails it. GKE Autopilot and GDC always use nvidia: they have no non-NVIDIA GPUs.
+Return the GPU vendor of the nodes: datadog.gpuMonitoring.vendor if it is known, otherwise nvidia, as
+features.gpu.vendor in the Operator. GKE Autopilot and GDC always use nvidia: they have no non-NVIDIA GPUs.
 */}}
 {{- define "gpu-monitoring-vendor" -}}
 {{- $vendor := .Values.datadog.gpuMonitoring.vendor | default "nvidia" | toString -}}
 {{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
-{{- $result := "nvidia" -}}
 {{- if and .Values.datadog.gpuMonitoring.enabled (hasKey $minVersions $vendor) (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
+{{- $vendor -}}
+{{- else -}}
+nvidia
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Agent supports the check of the non-NVIDIA GPU vendor. agents.image.doNotCheckTag skips the
+version check, and any other tag that is not a version fails it.
+*/}}
+{{- define "gpu-monitoring-vendor-check-enabled" -}}
+{{- $vendor := include "gpu-monitoring-vendor" . -}}
+{{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
 {{- $version := include "get-agent-version" . -}}
-{{- if .Values.agents.image.doNotCheckTag -}}
-{{- $result = $vendor -}}
-{{- else if regexMatch "^v?[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $version -}}
-{{- if semverCompare (get $minVersions $vendor | toString) $version -}}
-{{- $result = $vendor -}}
+{{- if and (ne $vendor "nvidia") (or .Values.agents.image.doNotCheckTag (and (regexMatch "^v?[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $version) (semverCompare (get $minVersions $vendor | toString) $version))) -}}
+true
+{{- else -}}
+false
 {{- end -}}
-{{- end -}}
-{{- end -}}
-{{- $result -}}
 {{- end -}}
 
 {{/*
