@@ -411,6 +411,9 @@
     - name: pod-resources-socket
       mountPath: {{ .Values.datadog.kubelet.podResourcesSocketDir }}
       readOnly: false
+    - name: device-plugins-socket
+      mountPath: /var/lib/kubelet/device-plugins
+      readOnly: false
     - name: gpu-devices
       mountPath: /var/run/nvidia-container-devices/all
     - name: host-var-run-cdi

@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.279.2
+
+* Mount the kubelet device plugins socket directory (`/var/lib/kubelet/device-plugins`) into the Agent container when `datadog.gpuMonitoring.enabled` is true (not on GKE Autopilot or GDC), so that the Agent can read the health of GPUs from the device plugin. Without it, the `unhealthy` reason of `gpu.device.unavailable` only reflects NVML recovery actions.
+
 ## 3.279.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.0 ([#3033](https://github.com/DataDog/helm-charts/pull/3033)).

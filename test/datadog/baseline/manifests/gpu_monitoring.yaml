@@ -2268,6 +2268,9 @@ spec:
             - mountPath: /var/lib/kubelet/pod-resources
               name: pod-resources-socket
               readOnly: false
+            - mountPath: /var/lib/kubelet/device-plugins
+              name: device-plugins-socket
+              readOnly: false
             - mountPath: /var/run/nvidia-container-devices/all
               name: gpu-devices
             - mountPath: /host/var/run/cdi
@@ -2681,6 +2684,9 @@ spec:
         - hostPath:
             path: /var/lib/kubelet/pod-resources
           name: pod-resources-socket
+        - hostPath:
+            path: /var/lib/kubelet/device-plugins
+          name: device-plugins-socket
         - hostPath:
             path: /var/run/cdi
             type: DirectoryOrCreate
