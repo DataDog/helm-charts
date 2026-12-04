@@ -2396,6 +2396,10 @@ spec:
             - mountPath: /etc/datadog-agent
               name: config
               readOnly: true
+            - mountPath: /etc/datadog-agent/install_info
+              name: installinfo
+              readOnly: true
+              subPath: install_info
             - mountPath: /var/log/datadog
               name: logdatadog
               readOnly: false
@@ -2509,6 +2513,10 @@ spec:
             - mountPath: /etc/datadog-agent
               name: config
               readOnly: true
+            - mountPath: /etc/datadog-agent/install_info
+              name: installinfo
+              readOnly: true
+              subPath: install_info
             - mountPath: /etc/datadog-agent/system-probe.yaml
               name: sysprobe-config
               readOnly: true
@@ -2612,6 +2620,10 @@ spec:
             - mountPath: /etc/datadog-agent
               name: config
               readOnly: true
+            - mountPath: /etc/datadog-agent/install_info
+              name: installinfo
+              readOnly: true
+              subPath: install_info
             - mountPath: /var/log/datadog
               name: logdatadog
               readOnly: false
