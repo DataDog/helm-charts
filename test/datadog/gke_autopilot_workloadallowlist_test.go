@@ -200,7 +200,7 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			assertions: func(t *testing.T, manifest string) {
 				var ds appsv1.DaemonSet
 				common.Unmarshal(t, manifest, &ds)
-				requireContainerNames(t, ds, "agent", "process-agent", "system-probe")
+				requireContainerNames(t, ds, "agent", "system-probe")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
 			},
 		},
