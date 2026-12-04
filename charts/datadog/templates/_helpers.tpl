@@ -181,6 +181,72 @@ false
 {{- end -}}
 {{- end -}}
 
+{{/*
+First Agent release supporting each non-NVIDIA GPU vendor. A vendor missing here is unknown.
+*/}}
+{{- define "gpu-monitoring-vendor-min-versions" -}}
+amd: ">=7.86.0-0"
+{{- end -}}
+
+{{/*
+Return the GPU vendor of the nodes: datadog.gpuMonitoring.vendor if it is known, otherwise nvidia, as
+features.gpu.vendor in the Operator. GKE Autopilot and GDC always use nvidia: they have no non-NVIDIA GPUs.
+*/}}
+{{- define "gpu-monitoring-vendor" -}}
+{{- $vendor := .Values.datadog.gpuMonitoring.vendor | default "nvidia" | toString -}}
+{{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled (hasKey $minVersions $vendor) (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
+{{- $vendor -}}
+{{- else -}}
+nvidia
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Agent supports the check of the non-NVIDIA GPU vendor. agents.image.doNotCheckTag skips the
+version check, and any other tag that is not a version fails it.
+*/}}
+{{- define "gpu-monitoring-vendor-check-enabled" -}}
+{{- $vendor := include "gpu-monitoring-vendor" . -}}
+{{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
+{{- $version := include "get-agent-version" . -}}
+{{- if and (ne $vendor "nvidia") (or .Values.agents.image.doNotCheckTag (and (regexMatch "^v?[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $version) (semverCompare (get $minVersions $vendor | toString) $version))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return the RuntimeClass of the agent pods for GPU monitoring ("" = none). datadog.gpuMonitoring.runtimeClassName
+is used as given, except that nvidia is treated as none for a non-NVIDIA vendor (their nodes have no nvidia
+RuntimeClass).
+*/}}
+{{- define "gpu-monitoring-runtime-class-name" -}}
+{{- $rc := .Values.datadog.gpuMonitoring.runtimeClassName | default "" | toString -}}
+{{- if not (and (eq $rc "nvidia") (ne (include "gpu-monitoring-vendor" .) "nvidia")) -}}
+{{- $rc -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the user sets the env var .name on the core agent container through datadog.env,
+datadog.envDict, agents.containers.agent.env or agents.containers.agent.envDict.
+*/}}
+{{- define "agent-container-sets-env" -}}
+{{- $values := .root.Values -}}
+{{- $found := false -}}
+{{- range (concat (default list $values.datadog.env) (default list $values.agents.containers.agent.env)) -}}
+{{- if eq (default "" .name) $.name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- if or (hasKey (default dict $values.datadog.envDict) .name) (hasKey (default dict $values.agents.containers.agent.envDict) .name) -}}
+{{- $found = true -}}
+{{- end -}}
+{{- $found -}}
+{{- end -}}
+
 {{- define "check-dca-version" -}}
 {{- if not .Values.clusterAgent.image.doNotCheckTag -}}
 {{- $version := include "get-cluster-agent-version" . -}}
