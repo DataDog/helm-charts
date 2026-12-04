@@ -79,6 +79,23 @@ async function readContent(github, repo, file, ref) {
   return Buffer.from(data.content, 'base64').toString('utf8');
 }
 
+async function resolvePullRequest({ github, context, headSha }) {
+  const repository = `${context.repo.owner}/${context.repo.repo}`;
+  const { data: associated } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+    ...context.repo,
+    commit_sha: headSha,
+  });
+  const pullRequests = await Promise.all(associated.map(async ({ number }) => {
+    const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
+    return data;
+  }));
+  const eligible = pullRequests.filter(pr => isAgentReleasePR(pr, repository) && pr.head.sha === headSha);
+  if (eligible.length !== 1) {
+    throw new Error(`Expected one open same-repository Renovate Agent PR for ${headSha}, found ${eligible.length}`);
+  }
+  return eligible[0].number;
+}
+
 async function changedFiles(github, repo, number) {
   const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
   for (const file of files) {
@@ -100,10 +117,12 @@ function releaseMetadata(chart, changelog, version, repository, number) {
   };
 }
 
-async function prepare({ github, context, core, baseSha, root = '.' }) {
+async function prepare({ github, context, core, prNumber, expectedHeadSha, baseSha, root = '.' }) {
   const repository = `${context.repo.owner}/${context.repo.repo}`;
-  const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: context.payload.pull_request.number });
-  if (!isAgentReleasePR(pr, repository)) throw new Error('Not a same-repository Renovate Agent release PR');
+  const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: prNumber });
+  if (!isAgentReleasePR(pr, repository) || pr.head.sha !== expectedHeadSha) {
+    throw new Error('Not the expected same-repository Renovate Agent PR head');
+  }
   const { data: comparison } = await github.rest.repos.compareCommits({ ...context.repo, base: baseSha, head: pr.head.sha });
   if (pr.base.sha !== baseSha || comparison.merge_base_commit.sha !== baseSha) {
     throw new Error('The Renovate branch is behind main. Request a Renovate rebase before regenerating files.');
@@ -126,6 +145,7 @@ async function prepare({ github, context, core, baseSha, root = '.' }) {
   );
   fs.writeFileSync(path.join(root, chartPath), metadata.chart);
   fs.writeFileSync(path.join(root, changelogPath), metadata.changelog);
+  core.setOutput('pr-number', pr.number);
   core.setOutput('head-sha', pr.head.sha);
   core.setOutput('version', version);
 }
@@ -134,9 +154,9 @@ function blobSHA(contents) {
   return createHash('sha1').update(`blob ${Buffer.byteLength(contents)}\0`).update(contents).digest('hex');
 }
 
-async function publish({ github, context, core, headSha, baseSha, root = '.', git = execFileSync }) {
+async function publish({ github, context, core, prNumber, headSha, baseSha, root = '.', git = execFileSync }) {
   const repository = `${context.repo.owner}/${context.repo.repo}`;
-  const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: context.payload.pull_request.number });
+  const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: prNumber });
   if (!isAgentReleasePR(pr, repository) || pr.head.sha !== headSha || pr.base.sha !== baseSha) {
     throw new Error('PR changed during generation; rerun against the current head and base');
   }
@@ -181,5 +201,5 @@ async function publish({ github, context, core, headSha, baseSha, root = '.', gi
 module.exports = {
   branch, sourcePaths, chartPath, changelogPath, readmePath,
   isAgentReleasePR, isAllowedPath, agentVersion, replaceVersions,
-  validateVersionUpdate, releaseMetadata, blobSHA, prepare, publish,
+  validateVersionUpdate, releaseMetadata, blobSHA, resolvePullRequest, prepare, publish,
 };

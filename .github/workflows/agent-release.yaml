@@ -1,24 +1,25 @@
 name: Generate Agent Release Files
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    branches: [main]
+  workflow_run:
+    workflows: [Agent Release Request]
+    types: [completed]
 
 permissions:
   contents: read
   pull-requests: read
 
 concurrency:
-  group: agent-release-${{ github.event.pull_request.number }}
+  group: agent-release-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   generate:
     if: >-
-      github.event.pull_request.user.login == 'renovate[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'renovate/datadog-agent'
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'renovate/datadog-agent'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -26,20 +27,24 @@ jobs:
       pull-requests: read
       id-token: write
     steps:
-      # Never check out the PR head in this privileged workflow.
+      # workflow_run resolves this workflow and github.sha from the default branch.
       - name: Check out trusted base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Validate Renovate changes and prepare chart release
         id: prepare
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EXPECTED_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
           script: |
-            const { prepare } = require('./.github/scripts/agent-release');
-            await prepare({ github, context, core, baseSha: context.payload.pull_request.base.sha });
+            const { resolvePullRequest, prepare } = require('./.github/scripts/agent-release');
+            const expectedHeadSha = process.env.EXPECTED_HEAD_SHA;
+            const prNumber = await resolvePullRequest({ github, context, headSha: expectedHeadSha });
+            await prepare({ github, context, core, prNumber, expectedHeadSha, baseSha: context.sha });
 
       - name: Verify default images are published
         env:
@@ -91,9 +96,17 @@ jobs:
       - name: Commit generated files to Renovate branch
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          PR_NUMBER: ${{ steps.prepare.outputs.pr-number }}
           EXPECTED_HEAD_SHA: ${{ steps.prepare.outputs.head-sha }}
         with:
           github-token: ${{ steps.octo-sts.outputs.token }}
           script: |
             const { publish } = require('./.github/scripts/agent-release');
-            await publish({ github, context, core, headSha: process.env.EXPECTED_HEAD_SHA, baseSha: context.payload.pull_request.base.sha });
+            await publish({
+              github,
+              context,
+              core,
+              prNumber: Number(process.env.PR_NUMBER),
+              headSha: process.env.EXPECTED_HEAD_SHA,
+              baseSha: context.sha,
+            });
