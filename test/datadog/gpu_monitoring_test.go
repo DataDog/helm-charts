@@ -381,6 +381,18 @@ func Test_gpuMonitoringAMDPrivilegedCOS(t *testing.T) {
 	}
 }
 
+// assertGPUVendorIgnored checks that a GKE Autopilot or GDC manifest with vendor amd keeps the NVIDIA defaults.
+func assertGPUVendorIgnored(t *testing.T, manifest string) {
+	t.Helper()
+	var ds appsv1.DaemonSet
+	common.Unmarshal(t, manifest, &ds)
+	assert.Equal(t, "nvidia", ptrStringValue(ds.Spec.Template.Spec.RuntimeClassName), "vendor amd is ignored, so the nvidia default is kept")
+	agentContainer := mustContainer(t, ds, "agent")
+	_, found := getEnvValue(agentContainer.Env, "NVIDIA_VISIBLE_DEVICES")
+	assert.True(t, found, "expected NVIDIA_VISIBLE_DEVICES")
+	assertAMDEnv(t, agentContainer.Env, false)
+}
+
 func mustContainer(t *testing.T, daemonset appsv1.DaemonSet, name string) corev1.Container {
 	t.Helper()
 	c, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, name)
