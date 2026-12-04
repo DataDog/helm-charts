@@ -2,10 +2,12 @@ package datadog
 
 import (
 	"fmt"
+	"testing"
+
 	"github.com/DataDog/helm-charts/test/common"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
-	"testing"
 )
 
 // hostPaths permitted in GKE Distributed Cloud (GDC) environments.
@@ -144,6 +146,36 @@ func Test_gdcConfigs(t *testing.T) {
 			assert.NoError(t, err, "couldn't render template")
 			tt.assertions(t, manifest)
 		})
+	}
+}
+
+func TestGDCNetworkDirectSend(t *testing.T) {
+	for _, feature := range []string{"networkMonitoring", "serviceMonitoring"} {
+		for _, directSend := range []string{"true", "false"} {
+			t.Run(feature+"/directSend="+directSend, func(t *testing.T) {
+				manifest, err := common.RenderChart(t, common.HelmCommand{
+					ReleaseName: "datadog",
+					ChartPath:   "../../charts/datadog",
+					ShowOnly:    []string{"templates/daemonset.yaml"},
+					Overrides: map[string]string{
+						"agents.image.tag":                     "7.81.0",
+						"datadog.apiKeyExistingSecret":         "datadog-secret",
+						"providers.gke.gdc":                    "true",
+						"datadog." + feature + ".enabled":      "true",
+						"datadog.networkMonitoring.directSend": directSend,
+					},
+				})
+				if feature == "networkMonitoring" {
+					require.ErrorContains(t, err, "On GKE GDC environments, Network Performance Monitoring is not supported")
+					return
+				}
+				require.NoError(t, err)
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				requireContainerNames(t, ds, "agent")
+				verifyDaemonsetGDCConstraints(t, manifest)
+			})
+		}
 	}
 }
 
