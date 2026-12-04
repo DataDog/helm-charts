@@ -2,10 +2,12 @@ package datadog
 
 import (
 	"fmt"
+	"testing"
+
 	"github.com/DataDog/helm-charts/test/common"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
-	"testing"
 )
 
 // hostPaths permitted in GKE Autopilot AllowlistedV2Workload mode (GKE < 1.32.1-gke.1729000).
@@ -181,6 +183,29 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 			assert.NoError(t, err, "couldn't render template")
 			tt.assertions(t, manifest)
 		})
+	}
+}
+
+func TestLegacyAutopilotRejectsNetworkMonitoring(t *testing.T) {
+	for _, feature := range []string{"networkMonitoring", "serviceMonitoring"} {
+		for _, directSend := range []string{"true", "false"} {
+			t.Run(feature+"/directSend="+directSend, func(t *testing.T) {
+				_, err := common.RenderChart(t, common.HelmCommand{
+					ReleaseName: "datadog",
+					ChartPath:   "../../charts/datadog",
+					ShowOnly:    []string{"templates/daemonset.yaml"},
+					Overrides: map[string]string{
+						"agents.image.tag":                     "7.81.0",
+						"datadog.apiKeyExistingSecret":         "datadog-secret",
+						"providers.gke.autopilot":              "true",
+						"datadog.envDict.HELM_FORCE_RENDER":    "false",
+						"datadog." + feature + ".enabled":      "true",
+						"datadog.networkMonitoring.directSend": directSend,
+					},
+				})
+				require.ErrorContains(t, err, "System Probe on GKE Autopilot environments requires GKE v1.32.1-gke.1729000 or later")
+			})
+		}
 	}
 }
 
