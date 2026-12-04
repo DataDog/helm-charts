@@ -1305,6 +1305,9 @@ datadog:
     # datadog.networkMonitoring.enabled -- Enable Cloud Network Monitoring
     enabled: false
 
+    # datadog.networkMonitoring.directSend -- Allow system-probe to send CNM and USM data directly on supported Agent versions. Set to false to use the process-agent forwarding path.
+    directSend: true
+
     # datadog.networkMonitoring.dnsMonitoringPorts -- List of ports to monitor for DNS traffic
     # @default -- `[53]` (set by agent)
     dnsMonitoringPorts: []

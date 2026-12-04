@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.279.2](https://img.shields.io/badge/Version-3.279.2-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.279.3](https://img.shields.io/badge/Version-3.279.3-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -351,6 +351,8 @@ then upgrade your Datadog Helm chart:
 ```bash
 helm upgrade -f datadog-values.yaml <RELEASE_NAME> datadog/datadog
 ```
+
+On Linux with Agent 7.81.0 and later, `system-probe` sends CNM and USM data directly and the chart omits the standalone `process-agent` container. For custom images with `agents.image.doNotCheckTag: true`, the chart assumes direct send is supported. Set `datadog.networkMonitoring.directSend: false` to keep `process-agent` and use legacy forwarding for either feature. Use this chart value in place of a container-level `DD_NETWORK_CONFIG_DIRECT_SEND=false` override so Helm also keeps the forwarding container.
 
 ### Kubernetes event collection
 
@@ -938,6 +940,7 @@ helm install <RELEASE_NAME> \
 | datadog.logs.enabled | bool | `false` | Enables this to activate Datadog Agent log collection |
 | datadog.namespaceAnnotationsAsTags | object | `{}` | Provide a mapping of Kubernetes Namespace Annotations to Datadog Tags |
 | datadog.namespaceLabelsAsTags | object | `{}` | Provide a mapping of Kubernetes Namespace Labels to Datadog Tags |
+| datadog.networkMonitoring.directSend | bool | `true` | Allow system-probe to send CNM and USM data directly on supported Agent versions. Set to false to use the process-agent forwarding path. |
 | datadog.networkMonitoring.dnsMonitoringPorts | list | `[53]` (set by agent) | List of ports to monitor for DNS traffic |
 | datadog.networkMonitoring.enabled | bool | `false` | Enable Cloud Network Monitoring |
 | datadog.networkPath.collector.filters | list | `[]` | Custom ordered filters for dynamic Network Path tests. Each filter can include or exclude destinations using `match_domain` (wildcard by default, or regex with `match_domain_strategy: regex`) or `match_ip` (IP or CIDR). The last matching filter takes precedence. Requires a stable Datadog Agent 7.83.2 or newer. For a verified compatible prerelease or custom image, set `agents.image.doNotCheckTag=true`. |

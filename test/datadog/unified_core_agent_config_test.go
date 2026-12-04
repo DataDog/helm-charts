@@ -28,9 +28,10 @@ func Test_UnifiedCoreAgentConfig(t *testing.T) {
 				ShowOnly:    []string{"templates/daemonset.yaml"},
 				Values:      []string{"../../charts/datadog/values.yaml"},
 				Overrides: map[string]string{
-					"datadog.apiKeyExistingSecret":      "datadog-secret",
-					"datadog.appKeyExistingSecret":      "datadog-secret",
-					"datadog.networkMonitoring.enabled": "true", // Required to enable process-agent
+					"datadog.apiKeyExistingSecret":         "datadog-secret",
+					"datadog.appKeyExistingSecret":         "datadog-secret",
+					"datadog.networkMonitoring.enabled":    "true",
+					"datadog.networkMonitoring.directSend": "false", // Exercise the legacy process-agent path.
 				},
 			},
 			assertFunc: verifyEnvVarsSync,

@@ -326,7 +326,10 @@
       value: {{ .Values.datadog.gpuMonitoring.enableEbpfProbes | quote }}
     {{- end }}
     {{- end }}
-    {{- if eq  (include "should-enable-process-agent" .) "true" }}
+    {{- /* Keep the core Agent's network settings when system-probe sends directly. */}}
+    {{- if or (eq (include "should-enable-process-agent" .) "true") (and
+          (eq (include "should-enable-system-probe" .) "true")
+          (or .Values.datadog.networkMonitoring.enabled .Values.datadog.serviceMonitoring.enabled)) }}
     - name: DD_SYSTEM_PROBE_ENABLED
       value: {{ .Values.datadog.networkMonitoring.enabled | quote }}
     {{- if .Values.datadog.networkMonitoring.enabled }}
