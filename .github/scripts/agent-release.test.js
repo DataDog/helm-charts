@@ -7,10 +7,13 @@ const renovate = require('../../renovate.json');
 const {
   branch, sourcePaths, chartPath, changelogPath, readmePath,
   isAgentReleasePR, isAllowedPath, agentVersion, replaceVersions,
-  validateVersionUpdate, blobSHA, prepare, publish,
+  validateVersionUpdate, blobSHA, resolvePullRequest, prepare, publish,
 } = require('./agent-release');
 
 const repoRoot = path.resolve(__dirname, '../..');
+const triggerWorkflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/agent-release-trigger.yaml'), 'utf8');
+const generatorWorkflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/agent-release.yaml'), 'utf8');
+const tokenPolicy = fs.readFileSync(path.join(repoRoot, '.github/chainguard/self.agent-release.create-commit.sts.yaml'), 'utf8');
 const baseContents = sourcePaths.map(file => fs.readFileSync(path.join(repoRoot, file), 'utf8'));
 const currentVersion = agentVersion(baseContents);
 const nextVersion = `7.${Number(currentVersion.split('.')[1]) + 1}.0`;
@@ -44,7 +47,7 @@ function fixture(t) {
   }
   checkoutBase();
   const state = {
-    pr: pullRequest(), mergeBase: 'base',
+    pr: pullRequest(), mergeBase: 'base', associated: [{ number: 42 }],
     files: sourcePaths.map(filename => ({ filename, status: 'modified' })),
     head: { ...contents, ...Object.fromEntries(sourcePaths.map((file, i) => [file, headContents[i]])) },
     release: { tag_name: nextVersion, prerelease: false, draft: false },
@@ -52,8 +55,18 @@ function fixture(t) {
   };
   const github = {
     rest: {
-      pulls: { get: async () => ({ data: state.pr }), listFiles: 'listFiles' },
+      pulls: {
+        get: async ({ pull_number }) => {
+          assert.equal(pull_number, state.pr.number);
+          return { data: state.pr };
+        },
+        listFiles: 'listFiles',
+      },
       repos: {
+        listPullRequestsAssociatedWithCommit: async ({ commit_sha }) => {
+          assert.equal(commit_sha, state.pr.head.sha);
+          return { data: state.associated };
+        },
         compareCommits: async () => ({ data: { merge_base_commit: { sha: state.mergeBase } } }),
         getContent: async ({ path, ref }) => {
           assert.equal(ref, state.pr.head.sha);
@@ -84,12 +97,25 @@ function fixture(t) {
     },
   };
   return {
-    root, state, github, checkoutBase, baseSha: 'base', headSha: 'head',
+    root, state, github, checkoutBase,
+    prNumber: 42, expectedHeadSha: 'head', baseSha: 'base', headSha: 'head',
     core: { setOutput: (key, value) => { state.outputs[key] = value; }, info: () => {} },
-    context: { repo: { owner: 'DataDog', repo: 'helm-charts' }, payload: { pull_request: { number: 42 } } },
+    context: { repo: { owner: 'DataDog', repo: 'helm-charts' } },
     git: (_command, args) => args[0] === 'diff' ? Object.keys(contents).join('\0') + '\0' : '',
   };
 }
+
+test('automatic generation crosses from an unprivileged PR trigger into a trusted workflow run', () => {
+  assert.match(triggerWorkflow, /\n  pull_request:\n/);
+  assert.doesNotMatch(triggerWorkflow, /pull_request_target/);
+  assert.match(triggerWorkflow, /permissions: \{\}/);
+  assert.match(generatorWorkflow, /\n  workflow_run:\n/);
+  assert.doesNotMatch(generatorWorkflow, /pull_request_target/);
+  assert.match(generatorWorkflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+  assert.match(tokenPolicy, /subject: repo:DataDog\/helm-charts:ref:refs\/heads\/main/);
+  assert.match(tokenPolicy, /event_name: "\^workflow_run\$"/);
+  assert.match(tokenPolicy, /job_workflow_ref: \^DataDog\/helm-charts\/\\\.github\/workflows\/agent-release\\\.yaml@refs\/heads\/main\$/);
+});
 
 test('Renovate tracks exactly the three image tags and three fallbacks in the real chart', () => {
   assert.equal(validateVersionUpdate(baseContents, headContents), nextVersion);
@@ -168,9 +194,24 @@ test('only an open same-repository Renovate Agent PR is eligible', () => {
   }
 });
 
+test('workflow run head resolves to exactly one eligible Renovate PR', async t => {
+  const f = fixture(t);
+  assert.equal(await resolvePullRequest({ github: f.github, context: f.context, headSha: 'head' }), 42);
+  f.state.associated = [];
+  await assert.rejects(
+    resolvePullRequest({ github: f.github, context: f.context, headSha: 'head' }),
+    /found 0/,
+  );
+  f.state.associated = [{ number: 42 }, { number: 42 }];
+  await assert.rejects(
+    resolvePullRequest({ github: f.github, context: f.context, headSha: 'head' }),
+    /found 2/,
+  );
+});
+
 test('allowed paths exclude code, dependency locks, and other charts', () => {
   for (const file of [...sourcePaths, chartPath, changelogPath, readmePath, baselinePath]) assert.ok(isAllowedPath(file));
-  for (const file of ['test/go.mod', '.github/workflows/agent-release.yaml', 'charts/datadog/requirements.lock', 'charts/datadog-operator/values.yaml', 'test/datadog/baseline/manifests/payload.sh']) assert.ok(!isAllowedPath(file));
+  for (const file of ['test/go.mod', '.github/workflows/agent-release.yaml', '.github/workflows/agent-release-trigger.yaml', 'charts/datadog/requirements.lock', 'charts/datadog-operator/values.yaml', 'test/datadog/baseline/manifests/payload.sh']) assert.ok(!isAllowedPath(file));
 });
 
 test('prepare validates the release, snapshots the head, and builds from trusted base data', async t => {
@@ -179,7 +220,7 @@ test('prepare validates the release, snapshots the head, and builds from trusted
   f.state.head[changelogPath] = 'untrusted changelog';
   f.state.files.push(...[chartPath, changelogPath].map(filename => ({ filename, status: 'modified' })));
   await prepare(f);
-  assert.deepEqual(f.state.outputs, { 'head-sha': 'head', version: nextVersion });
+  assert.deepEqual(f.state.outputs, { 'pr-number': 42, 'head-sha': 'head', version: nextVersion });
   assert.ok(f.state.reads.every(read => read.ref === 'head'));
   assert.equal(fs.readFileSync(path.join(f.root, sourcePaths[0]), 'utf8'), headContents[0]);
   assert.equal(fs.readFileSync(path.join(f.root, chartPath), 'utf8'), 'apiVersion: v1\nversion: 3.10.10\nappVersion: "7"\n');
@@ -192,6 +233,7 @@ test('prepare validates the release, snapshots the head, and builds from trusted
 });
 
 for (const [name, mutate, message] of [
+  ['stale triggering head', f => { f.expectedHeadSha = 'old-head'; }, /expected same-repository/],
   ['stale base', f => { f.state.pr.base.sha = 'new-base'; }, /behind main/],
   ['branch behind main', f => { f.state.mergeBase = 'old-base'; }, /behind main/],
   ['unexpected file', f => { f.state.files.push({ filename: 'test/go.mod', status: 'modified' }); }, /Unexpected PR change/],
@@ -228,6 +270,7 @@ test('publish creates a single optimistic-concurrency commit and is idempotent',
     f.state.files.push({ filename: file.path, status: 'modified' });
   }
   f.state.pr.head.sha = 'generated-head';
+  f.expectedHeadSha = 'generated-head';
   f.checkoutBase();
   await prepare(f);
   f.headSha = f.state.outputs['head-sha'];
