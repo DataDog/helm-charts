@@ -1395,7 +1395,7 @@ datadog:
     # With `vendor: amd`, `nvidia` is treated as no RuntimeClass.
     runtimeClassName: "nvidia"
 
-    # datadog.gpuMonitoring.vendor -- GPU vendor to monitor: `nvidia` or `amd` (Agent 7.86.0+). Unknown values fall back to `nvidia`. Not supported on GKE Autopilot or GDC.
+    # datadog.gpuMonitoring.vendor -- GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC.
     vendor: "nvidia"
 
   # Software Bill of Materials configuration

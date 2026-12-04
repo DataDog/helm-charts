@@ -197,13 +197,14 @@ func Test_gpuMonitoringAMD(t *testing.T) {
 			expectRuntimeClass: "",
 		},
 		{
-			// The RuntimeClass default follows vendor amd, not the version gate.
-			name: "chart default Agent version ignores vendor amd and keeps the nvidia default",
+			// As in the Operator, the RuntimeClass and the NVIDIA settings follow the vendor; only the AMD check needs 7.86.
+			name: "vendor amd on Agent 7.85 sets no runtime class and no AMD env vars",
 			overrides: map[string]string{
 				"datadog.gpuMonitoring.enabled": "true",
 				"datadog.gpuMonitoring.vendor":  "amd",
+				"agents.image.tag":              "7.85.0",
 			},
-			expectRuntimeClass: "nvidia",
+			expectRuntimeClass: "",
 		},
 		{
 			name: "GPU monitoring disabled renders nothing",
@@ -225,9 +226,8 @@ func Test_gpuMonitoringAMD(t *testing.T) {
 			require.True(t, hasAgent, "expected the core agent container to be rendered")
 			assertAMDEnv(t, agentContainer.Env, tt.expectAMD)
 
-			_, hasNvidiaDevices := getEnvValue(agentContainer.Env, "NVIDIA_VISIBLE_DEVICES")
 			gpuEnabled := tt.overrides["datadog.gpuMonitoring.enabled"] == "true"
-			assert.Equal(t, gpuEnabled, hasNvidiaDevices, "unexpected NVIDIA_VISIBLE_DEVICES presence")
+			assertNVIDIASettings(t, daemonset, gpuEnabled && tt.overrides["datadog.gpuMonitoring.vendor"] != "amd")
 		})
 	}
 }
@@ -240,7 +240,7 @@ func Test_gpuMonitoringAMDVersionGate(t *testing.T) {
 		expectAMD     bool
 	}{
 		{name: "older stable release", imageTag: "7.85.0"},
-		{name: "floating tag resolves to the chart default", imageTag: "latest"},
+		{name: "floating tag resolves to the chart default", imageTag: "latest", expectAMD: true},
 		{name: "release candidate", imageTag: "7.86.0-rc.3", expectAMD: true},
 		{name: "first supported stable release", imageTag: "7.86.0", expectAMD: true},
 		{name: "full image variant", imageTag: "7.86.0-full", expectAMD: true},
@@ -257,12 +257,8 @@ func Test_gpuMonitoringAMDVersionGate(t *testing.T) {
 				"agents.image.doNotCheckTag":    strconv.FormatBool(tt.doNotCheckTag),
 			})
 			require.NoError(t, err, "below the version gate the AMD env vars are skipped, not an error")
-			if tt.expectAMD {
-				assert.Nil(t, daemonset.Spec.Template.Spec.RuntimeClassName, "AMD enabled and unset: no RuntimeClass")
-			} else {
-				require.NotNil(t, daemonset.Spec.Template.Spec.RuntimeClassName, "below the gate vendor amd is ignored")
-				assert.Equal(t, "nvidia", *daemonset.Spec.Template.Spec.RuntimeClassName)
-			}
+			assert.Nil(t, daemonset.Spec.Template.Spec.RuntimeClassName, "vendor amd sets no RuntimeClass on any Agent version")
+			assertNVIDIASettings(t, daemonset, false)
 
 			agentContainer, hasAgent := getContainer(t, daemonset.Spec.Template.Spec.Containers, "agent")
 			require.True(t, hasAgent, "expected the core agent container to be rendered")
@@ -307,12 +303,110 @@ func Test_gpuMonitoringAMDUnsupportedProviders(t *testing.T) {
 			})
 			require.NoError(t, err, "GKE Autopilot and GDC skip the AMD env vars, not an error")
 			assert.Equal(t, "nvidia", ptrStringValue(daemonset.Spec.Template.Spec.RuntimeClassName), "vendor amd is ignored, so the nvidia default is kept")
-
+			// These providers never mount gpu-devices, so only the NVIDIA env vars show that vendor amd was ignored.
 			agentContainer, hasAgent := getContainer(t, daemonset.Spec.Template.Spec.Containers, "agent")
 			require.True(t, hasAgent, "expected the core agent container to be rendered")
+			for _, name := range []string{"NVIDIA_VISIBLE_DEVICES", "DD_ENABLE_NVML_DETECTION"} {
+				_, found := getEnvValue(agentContainer.Env, name)
+				assert.True(t, found, "expected %s", name)
+			}
 			assertAMDEnv(t, agentContainer.Env, false)
 		})
 	}
+}
+
+// assertNVIDIASettings checks the settings only NVIDIA nodes get: NVIDIA_VISIBLE_DEVICES, NVML detection, the
+// NVIDIA device list mount and CAP_MKNOD on the core agent.
+func assertNVIDIASettings(t *testing.T, daemonset appsv1.DaemonSet, expectNVIDIA bool) {
+	t.Helper()
+	agentContainer, hasAgent := getContainer(t, daemonset.Spec.Template.Spec.Containers, "agent")
+	require.True(t, hasAgent, "expected the core agent container to be rendered")
+	for _, name := range []string{"NVIDIA_VISIBLE_DEVICES", "DD_ENABLE_NVML_DETECTION"} {
+		_, found := getEnvValue(agentContainer.Env, name)
+		assert.Equal(t, expectNVIDIA, found, "unexpected %s presence", name)
+	}
+	hasDevicesMount := false
+	for _, mount := range agentContainer.VolumeMounts {
+		if mount.Name == "gpu-devices" {
+			hasDevicesMount = true
+		}
+	}
+	assert.Equal(t, expectNVIDIA, hasDevicesMount, "unexpected gpu-devices mount")
+	hasMknod := false
+	if sc := agentContainer.SecurityContext; sc != nil && sc.Capabilities != nil {
+		for _, c := range sc.Capabilities.Add {
+			if c == "MKNOD" {
+				hasMknod = true
+			}
+		}
+	}
+	assert.Equal(t, expectNVIDIA, hasMknod, "unexpected MKNOD capability")
+}
+
+// With privilegedMode and GKE COS, the NVIDIA-only settings also reach system-probe and the pod volumes.
+func Test_gpuMonitoringAMDPrivilegedCOS(t *testing.T) {
+	for _, vendor := range []string{"nvidia", "amd"} {
+		t.Run(vendor, func(t *testing.T) {
+			daemonset, err := renderGpuMonitoringDaemonset(t, map[string]string{
+				"datadog.gpuMonitoring.enabled":        "true",
+				"datadog.gpuMonitoring.privilegedMode": "true",
+				"datadog.gpuMonitoring.vendor":         vendor,
+				"providers.gke.cos":                    "true",
+				"agents.image.tag":                     "7.86.0",
+			})
+			require.NoError(t, err, "couldn't render chart")
+			expectNVIDIA := vendor == "nvidia"
+
+			systemProbe, hasSystemProbe := getContainer(t, daemonset.Spec.Template.Spec.Containers, "system-probe")
+			require.True(t, hasSystemProbe, "expected the system-probe container to be rendered")
+			_, hasEnv := getEnvValue(systemProbe.Env, "NVIDIA_VISIBLE_DEVICES")
+			assert.Equal(t, expectNVIDIA, hasEnv, "unexpected system-probe NVIDIA_VISIBLE_DEVICES presence")
+			assert.Equal(t, expectNVIDIA, hasCapability(systemProbe, "MKNOD"), "unexpected system-probe MKNOD capability")
+
+			for _, c := range []corev1.Container{systemProbe, mustContainer(t, daemonset, "agent")} {
+				for _, name := range []string{"gpu-devices", "gke-nvidia-driver-lib64"} {
+					assert.Equal(t, expectNVIDIA, hasVolumeMount(c, name), "unexpected %s mount in %s", name, c.Name)
+				}
+			}
+			for _, name := range []string{"gpu-devices", "gke-nvidia-driver-lib64"} {
+				found := false
+				for _, v := range daemonset.Spec.Template.Spec.Volumes {
+					if v.Name == name {
+						found = true
+					}
+				}
+				assert.Equal(t, expectNVIDIA, found, "unexpected %s volume", name)
+			}
+		})
+	}
+}
+
+func mustContainer(t *testing.T, daemonset appsv1.DaemonSet, name string) corev1.Container {
+	t.Helper()
+	c, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, name)
+	require.True(t, ok, "expected the %s container to be rendered", name)
+	return c
+}
+
+func hasVolumeMount(c corev1.Container, name string) bool {
+	for _, m := range c.VolumeMounts {
+		if m.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func hasCapability(c corev1.Container, capability corev1.Capability) bool {
+	if c.SecurityContext == nil || c.SecurityContext.Capabilities == nil {
+		return false
+	}
+	for _, added := range c.SecurityContext.Capabilities.Add {
+		if added == capability {
+			return true
+		}
+	}
+	return false
 }
 
 func assertAMDEnv(t *testing.T, envs []corev1.EnvVar, expectAMD bool) {
