@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.279.3
+
+* Omit the Linux `process-agent` container when CNM or USM uses direct send. Set `datadog.networkMonitoring.directSend: false` to restore the legacy forwarding path.
+
 ## 3.279.2
 
 * Update `fips.image.tag` to `1.1.35` fixing CVEs and updating packages.
