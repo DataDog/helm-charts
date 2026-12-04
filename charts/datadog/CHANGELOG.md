@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.279.2
+
+* Update `fips.image.tag` to `1.1.35` fixing CVEs and updating packages.
+
 ## 3.279.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.0 ([#3033](https://github.com/DataDog/helm-charts/pull/3033)).
