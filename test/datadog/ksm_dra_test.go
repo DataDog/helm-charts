@@ -33,8 +33,9 @@ func TestKSMDraRBAC(t *testing.T) {
 			overrides: map[string]string{"clusterAgent.image.tag": "7.84.3"},
 		},
 		{
-			name:      "latest cluster agent resolves below 7.85.0",
+			name:      "latest cluster agent resolves to the chart default",
 			overrides: map[string]string{"clusterAgent.image.tag": "latest"},
+			enabled:   defaultClusterAgentVersionMeetsConstraint(t, ">= 7.85.0-0"),
 		},
 		{
 			name: "cluster agent doNotCheckTag",
