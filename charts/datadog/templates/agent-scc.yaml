@@ -40,7 +40,6 @@ allowedCapabilities:
 allowHostDirVolumePlugin: true
 allowHostIPC: false
 allowPrivilegedContainer: {{ .Values.agents.podSecurity.privileged }}
-allowedFlexVolumes: []
 defaultAddCapabilities: []
 fsGroup:
   type: MustRunAs
