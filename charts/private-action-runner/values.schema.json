@@ -519,8 +519,26 @@
               }
             },
             "seLinuxContext": {
-              "$ref": "https://raw.githubusercontent.com/instrumenta/kubernetes-json-schema/master/v1.18.0/_definitions.json#/definitions/io.k8s.api.core.v1.SELinuxOptions",
-              "description": "Provide seLinuxContext configuration for SCC"
+              "type": "object",
+              "description": "Provide seLinuxContext configuration for SCC",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "description": "Level is SELinux level label that applies to the container."
+                },
+                "role": {
+                  "type": "string",
+                  "description": "Role is a SELinux role label that applies to the container."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type is a SELinux type label that applies to the container."
+                },
+                "user": {
+                  "type": "string",
+                  "description": "User is a SELinux user label that applies to the container."
+                }
+              }
             }
           },
           "additionalProperties": false
