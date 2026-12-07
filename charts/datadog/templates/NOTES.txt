@@ -239,6 +239,29 @@ APM Single Step Instrumentation will be disabled in the whole cluster.
 
 {{- end }}
 
+{{- $gpuVendorResolved := include "gpu-monitoring-vendor" . }}
+{{- if and (ne $gpuVendorResolved "nvidia") (eq (toString .Values.datadog.gpuMonitoring.runtimeClassName) "nvidia") }}
+
+#################################################################
+####               WARNING: Configuration notice             ####
+#################################################################
+
+`datadog.gpuMonitoring.vendor` is `{{ $gpuVendorResolved }}` with `datadog.gpuMonitoring.runtimeClassName: nvidia` (the default), so the Agent pods use no RuntimeClass (the node's default runtime).
+Set `datadog.gpuMonitoring.runtimeClassName` to the cluster's {{ upper $gpuVendorResolved }} RuntimeClass if it defines one.
+
+{{- end }}
+
+{{- $gpuVendor := .Values.datadog.gpuMonitoring.vendor | default "" | toString }}
+{{- if and .Values.datadog.gpuMonitoring.enabled $gpuVendor (ne $gpuVendor "nvidia") (not (hasKey (include "gpu-monitoring-vendor-min-versions" . | fromYaml) $gpuVendor)) (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) }}
+
+#################################################################
+####               WARNING: Configuration notice             ####
+#################################################################
+
+`datadog.gpuMonitoring.vendor` is set to `{{ $gpuVendor }}`, which is not a supported vendor, so the chart falls back to `nvidia`.
+
+{{- end }}
+
 {{- $eventCollectionMode := .Values.datadog.kubernetesEvents.eventCollectionMode | default "" | toString | trim }}
 {{- if and $eventCollectionMode (ne $eventCollectionMode "poll") (ne $eventCollectionMode "watch") }}
 
