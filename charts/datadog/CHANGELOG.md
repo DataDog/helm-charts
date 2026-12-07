@@ -1,5 +1,13 @@
 # Datadog changelog
 
+## 3.279.2
+
+* Update `fips.image.tag` to `1.1.35` fixing CVEs and updating packages.
+
+## 3.279.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.0 ([#3033](https://github.com/DataDog/helm-charts/pull/3033)).
+
 ## 3.279.0
 
 * Add `datadog.kueue.events.enabled` and `datadog.kaiScheduler.events.enabled` to send the Kueue Workload and KAI PodGroup events from the Cluster Agent leader (`job_scheduler_events` check, requires Cluster Agent 7.87.0+). The Kueue check is then configured with `collect_workload_events: false`. The chart does not configure the `kai_scheduler` check: set `collect_podgroup_events: false` on your own instances.
