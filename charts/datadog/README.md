@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.280.0](https://img.shields.io/badge/Version-3.280.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.281.0](https://img.shields.io/badge/Version-3.281.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -862,6 +862,8 @@ helm install <RELEASE_NAME> \
 | datadog.gpuMonitoring.enabled | bool | `false` | Enable GPU monitoring core check |
 | datadog.gpuMonitoring.privilegedMode | bool | `false` | Enable advanced GPU metrics and monitoring via system-probe Note: system-probe component of the agent runs with elevated privileges |
 | datadog.gpuMonitoring.runtimeClassName | string | `"nvidia"` | Runtime class name for the agent pods to get access to GPU resources. Set to `""` to use the default runtime class. With `vendor: amd`, `nvidia` is treated as no RuntimeClass. |
+| datadog.gpuMonitoring.tracing.ddTraceVersions | object | `{}` (Agent default: `{c: "0"}`) | Tracer versions to inject, by language. Replaces the Agent default (`c: "0"`), so keep `c` when adding a language |
+| datadog.gpuMonitoring.tracing.enabled | bool | `false` | Inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` (Requires Cluster Agent 7.85.0+, datadog.gpuMonitoring.enabled and clusterAgent.admissionController.enabled) |
 | datadog.gpuMonitoring.vendor | string | `"nvidia"` | GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC. |
 | datadog.helmCheck.collectEvents | bool | `false` | Set this to true to enable event collection in the Helm Check (Requires Agent 7.36.0+ and Cluster Agent 1.20.0+) This requires datadog.HelmCheck.enabled to be set to true |
 | datadog.helmCheck.enabled | bool | `false` | Set this to true to enable the Helm check (Requires Agent 7.35.0+ and Cluster Agent 1.19.0+) This requires clusterAgent.enabled to be set to true |

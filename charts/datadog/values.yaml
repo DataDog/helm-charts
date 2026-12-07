@@ -1398,6 +1398,16 @@ datadog:
     # datadog.gpuMonitoring.vendor -- GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC.
     vendor: "nvidia"
 
+    tracing:
+      # datadog.gpuMonitoring.tracing.enabled -- Inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` (Requires Cluster Agent 7.85.0+, datadog.gpuMonitoring.enabled and clusterAgent.admissionController.enabled)
+      enabled: false
+
+      # datadog.gpuMonitoring.tracing.ddTraceVersions -- Tracer versions to inject, by language. Replaces the Agent default (`c: "0"`), so keep `c` when adding a language
+      # @default -- `{}` (Agent default: `{c: "0"}`)
+      ddTraceVersions: {}
+      #   c: "0"
+      #   python: "3"
+
   # Software Bill of Materials configuration
   sbom:
     containerImage:

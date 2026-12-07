@@ -612,6 +612,18 @@ spec:
             value: {{ .Values.datadog.appsec.injector.processor.service.namespace | quote }}
           {{- end }}
           {{- end }}
+          {{- if eq (include "should-enable-gpu-tracing" .) "true" }}
+          - name: DD_GPU_TRACING_ENABLED
+            value: "true"
+          {{- with .Values.datadog.gpuMonitoring.tracing.ddTraceVersions }}
+          {{- $versions := dict }}
+          {{- range $lang, $version := . }}
+          {{- $_ := set $versions $lang (toString $version) }}
+          {{- end }}
+          - name: DD_GPU_TRACING_TRACER_VERSIONS
+            value: {{ toJson $versions | quote }}
+          {{- end }}
+          {{- end }}
           {{- if eq (include "should-enable-kai-scheduler" .) "true" }}
           - name: DD_CLUSTER_AGENT_KAI_SCHEDULER_ENABLED
             value: "true"
