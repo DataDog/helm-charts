@@ -119,6 +119,12 @@
     - name: config
       mountPath: {{ template "datadog.confPath" . }}
       readOnly: true
+    {{- if eq .Values.targetSystem "linux" }}
+    - name: installinfo
+      subPath: install_info
+      mountPath: /etc/datadog-agent/install_info
+      readOnly: true
+    {{- end }}
     {{- include "container-cloudinit-volumemounts" . | nindent 4 }}
     {{- if and .Values.agents.useConfigMap (eq .Values.targetSystem "linux")}}
     - name: datadog-yaml

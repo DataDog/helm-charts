@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.279.3
+
+* Mount `install_info` into the trace-agent, process-agent, security-agent and system-probe containers, so they report the Helm install method instead of the image's `docker` one.
+
 ## 3.279.2
 
 * Update `fips.image.tag` to `1.1.35` fixing CVEs and updating packages.
