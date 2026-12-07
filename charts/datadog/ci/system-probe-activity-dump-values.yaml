@@ -7,7 +7,5 @@ datadog:
   securityAgent:
     runtime:
       enabled: true
-      activityDump:
-        enabled: true
       securityProfile:
         enabled: true

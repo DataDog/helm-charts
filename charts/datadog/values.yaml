@@ -1518,19 +1518,24 @@ datadog:
 
       activityDump:
         # datadog.securityAgent.runtime.activityDump.enabled -- Set to true to enable the collection of CWS activity dumps
+        # DEPRECATED. This option has no effect. Use datadog.securityAgent.runtime.securityProfile.enabled instead.
         enabled: true
 
         # datadog.securityAgent.runtime.activityDump.tracedCgroupsCount -- Set to the number of containers that should be traced concurrently
+        # DEPRECATED. This option has no effect.
         tracedCgroupsCount: 3
 
         # datadog.securityAgent.runtime.activityDump.cgroupDumpTimeout -- Set to the desired duration of a single container tracing (in minutes)
+        # DEPRECATED. This option has no effect.
         cgroupDumpTimeout: 20
 
         # datadog.securityAgent.runtime.activityDump.cgroupWaitListSize -- Set to the size of the wait list for already traced containers
+        # DEPRECATED. This option has no effect.
         cgroupWaitListSize: 0
 
         pathMerge:
           # datadog.securityAgent.runtime.activityDump.pathMerge.enabled -- Set to true to enable the merging of similar paths
+          # DEPRECATED. This option has no effect.
           enabled: false
 
       securityProfile:
@@ -1543,6 +1548,7 @@ datadog:
 
         autoSuppression:
           # datadog.securityAgent.runtime.securityProfile.autoSuppression.enabled -- Set to true to enable CWS runtime auto suppression
+          # DEPRECATED. This option has no effect.
           enabled: true
 
       enforcement:
