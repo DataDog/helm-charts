@@ -743,17 +743,28 @@ Return the API key env var, or the workload identity env vars that replace it.
 {{- if ne .Values.targetSystem "linux" -}}
 {{- fail "datadog.workloadIdentity is only supported on Linux nodes." -}}
 {{- end -}}
+{{- if or .Values.providers.gke.autopilot .Values.providers.gke.gdc -}}
+{{- fail "datadog.workloadIdentity is not supported on GKE Autopilot or GDC: the WorkloadAllowlist does not cover its token volume." -}}
+{{- end -}}
 {{- if or .Values.datadog.otelCollector.enabled .Values.otelAgentGateway.enabled -}}
 {{- fail "datadog.workloadIdentity does not support the OTel collector or gateway yet: they read DD_API_KEY directly." -}}
 {{- end -}}
 {{- if lt (.Values.datadog.workloadIdentity.expirationSeconds | int64) 600 -}}
 {{- fail "datadog.workloadIdentity.expirationSeconds must be at least 600." -}}
 {{- end -}}
+{{- $refreshMins := .Values.datadog.workloadIdentity.refreshIntervalMins | int64 -}}
+{{- /* The kubelet rotates at 80% of the lifetime, so a token read from the file may have only 20% left. */ -}}
+{{- if or (lt $refreshMins 1) (ge (mul $refreshMins 300) (.Values.datadog.workloadIdentity.expirationSeconds | int64)) -}}
+{{- fail "datadog.workloadIdentity.refreshIntervalMins must be at least 1 and below 20% of expirationSeconds." -}}
+{{- end -}}
 {{- if and .Values.agents.enabled (not .Values.agents.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-agent-version" .))) -}}
 {{- fail "datadog.workloadIdentity requires Agent 7.88.0 or newer. Set agents.image.tag, or set agents.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
 {{- end -}}
 {{- if and .Values.clusterAgent.enabled (not .Values.clusterAgent.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
 {{- fail "datadog.workloadIdentity requires Cluster Agent 7.88.0 or newer. Set clusterAgent.image.tag, or set clusterAgent.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- if and (eq (include "should-deploy-cluster-agent" .) "true") (eq (include "should-enable-cluster-check-workers" .) "true") (not .Values.clusterChecksRunner.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-checks-runner-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Cluster Checks Runner 7.88.0 or newer. Set clusterChecksRunner.image.tag, or set clusterChecksRunner.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

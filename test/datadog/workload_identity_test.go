@@ -23,6 +23,7 @@ func wifOverrides(extra map[string]string) map[string]string {
 		"agents.image.tag":                 "7.88.0",
 		"clusterAgent.image.tag":           "7.88.0",
 		"clusterChecksRunner.enabled":      "true",
+		"clusterChecksRunner.image.tag":    "7.88.0",
 	}
 	maps.Copy(overrides, extra)
 	return overrides
@@ -145,7 +146,12 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 		{"windows", "daemonset", map[string]string{"targetSystem": "windows"}, "only supported on Linux"},
 		{"old Agent", "daemonset", map[string]string{"agents.image.tag": "7.87.0"}, "requires Agent 7.88.0"},
 		{"old Cluster Agent", "cluster-agent-deployment", map[string]string{"clusterAgent.image.tag": "7.87.0"}, "requires Cluster Agent 7.88.0"},
+		{"old Cluster Checks Runner", "agent-clusterchecks-deployment", map[string]string{"clusterChecksRunner.image.tag": "7.87.0"}, "requires Cluster Checks Runner 7.88.0"},
 		{"short token lifetime", "daemonset", map[string]string{"datadog.workloadIdentity.expirationSeconds": "300"}, "at least 600"},
+		{"zero refresh interval", "daemonset", map[string]string{"datadog.workloadIdentity.refreshIntervalMins": "0"}, "refreshIntervalMins must be at least 1"},
+		{"refresh interval too long for token lifetime", "daemonset", map[string]string{"datadog.workloadIdentity.expirationSeconds": "600"}, "below 20% of expirationSeconds"},
+		{"GKE Autopilot", "daemonset", map[string]string{"providers.gke.autopilot": "true"}, "not supported on GKE Autopilot"},
+		{"GKE GDC", "daemonset", map[string]string{"providers.gke.gdc": "true"}, "not supported on GKE Autopilot or GDC"},
 		{"OTel collector", "daemonset", map[string]string{"datadog.otelCollector.enabled": "true"}, "does not support the OTel collector"},
 	}
 	for _, tt := range tests {
@@ -155,6 +161,14 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 			assert.Contains(t, err.Error(), tt.wantErr)
 		})
 	}
+
+	t.Run("short token lifetime with a short refresh interval", func(t *testing.T) {
+		_, err := renderWIF(t, "daemonset", wifOverrides(map[string]string{
+			"datadog.workloadIdentity.expirationSeconds":   "600",
+			"datadog.workloadIdentity.refreshIntervalMins": "1",
+		}))
+		require.NoError(t, err)
+	})
 
 	t.Run("doNotCheckTag allows a prerelease Agent", func(t *testing.T) {
 		_, err := renderWIF(t, "daemonset", wifOverrides(map[string]string{

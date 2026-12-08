@@ -2,7 +2,7 @@
 
 ## 3.282.0
 
-* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (audience `datadog/<orgUUID>`) instead of an API key (Workload Identity Federation). When enabled, the chart does not create the API key Secret or set `DD_API_KEY`. Requires Agent and Cluster Agent 7.88.0+ and Linux nodes; not yet supported with the OTel collector or gateway.
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (audience `datadog/<orgUUID>`) instead of an API key (Workload Identity Federation). When enabled, the chart does not create the API key Secret or set `DD_API_KEY`. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
 
 ## 3.281.0
 
