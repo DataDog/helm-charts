@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.279.3
+## 3.280.1
 
 * Stop rendering an empty `allowedFlexVolumes` list in the OpenShift SecurityContextConstraints of the agent. OpenShift drops the empty field from the stored object, so GitOps tools reported the SCC as permanently out of sync. The field had no effect because `flexVolume` is not in the allowed `volumes` list.
+
+## 3.280.0
+
+* Add `datadog.gpuMonitoring.vendor` (`nvidia` by default, or `amd`) to select the GPU vendor, as `features.gpu.vendor` does in the Datadog Operator. With `amd`, the Agent pods get no NVIDIA-only settings (`NVIDIA_VISIBLE_DEVICES`, `DD_ENABLE_NVML_DETECTION`, `CAP_MKNOD`, the NVIDIA device and driver library mounts), `datadog.gpuMonitoring.runtimeClassName: nvidia` is treated as no RuntimeClass, and on Agent 7.86.0+ the AMD GPU check is enabled (`DD_GPU_AMD_ENABLED`, `AMD_VISIBLE_DEVICES`). Unknown vendors fall back to `nvidia` with a warning; GKE Autopilot and GDC ignore `vendor`. No change on upgrade: `nvidia` is the default.
 
 ## 3.279.2
 

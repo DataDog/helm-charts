@@ -1,9 +1,10 @@
 issuer: https://token.actions.githubusercontent.com
-subject: repo:DataDog/helm-charts:pull_request
+subject: repo:DataDog/helm-charts:ref:refs/heads/main
 
 claim_pattern:
-  event_name: "^pull_request_target$"
+  event_name: "^workflow_run$"
   ref: "^refs/heads/main$"
+  ref_protected: "true"
   job_workflow_ref: ^DataDog/helm-charts/\.github/workflows/agent-release\.yaml@refs/heads/main$
 
 permissions:
