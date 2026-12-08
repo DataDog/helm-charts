@@ -427,6 +427,18 @@ false
 {{- end -}}
 
 {{/*
+Return true if the Cluster Agent admission controller should inject the GPU tracer into GPU workloads.
+Requires datadog.gpuMonitoring.tracing.enabled, GPU monitoring, the admission controller, and Cluster Agent 7.85.0 or newer.
+*/}}
+{{- define "should-enable-gpu-tracing" -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.tracing.enabled .Values.clusterAgent.admissionController.enabled (eq (include "should-deploy-cluster-agent" .) "true") (or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.85.0-0" (include "get-cluster-agent-version" .))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if KAI Scheduler metadata collection should be enabled in the Cluster Agent.
 Requires datadog.kaiScheduler.enabled, a deployed Cluster Agent, and Cluster Agent 7.86.0 or newer.
 */}}
