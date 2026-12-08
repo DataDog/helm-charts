@@ -72,7 +72,7 @@ datadog:
   apiKeyExistingSecret:  # <DATADOG_API_KEY_SECRET>
 
   ## Workload Identity Federation: Agents exchange a Kubernetes service account token for intake keys instead of using an API key.
-  ## Requires Agent and Cluster Agent 7.88.0+, Linux nodes, and the cluster's service account issuer registered with Datadog.
+  ## Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+, Linux nodes (not GKE Autopilot or GDC), and the cluster's service account issuer registered with Datadog.
   workloadIdentity:
     # datadog.workloadIdentity.enabled -- Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token instead of `datadog.apiKey`
     enabled: false
@@ -83,7 +83,7 @@ datadog:
     # datadog.workloadIdentity.expirationSeconds -- Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime.
     expirationSeconds: 3600
 
-    # datadog.workloadIdentity.refreshIntervalMins -- How often the Agent exchanges the token for a new intake key. Keep it below 20% of `expirationSeconds`.
+    # datadog.workloadIdentity.refreshIntervalMins -- How often the Agent exchanges the token for a new intake key. Must be at least 1 and below 20% of `expirationSeconds` (the kubelet rotates the token at 80% of its lifetime).
     refreshIntervalMins: 10
 
   # datadog.appKey -- Datadog APP key required to use metricsProvider
