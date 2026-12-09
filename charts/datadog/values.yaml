@@ -1472,10 +1472,14 @@ datadog:
 
     enrichment:
       usage:
-        # datadog.sbom.enrichment.usage.enabled -- Enable runtime "package in use" SBOM enrichment.
+        # datadog.sbom.enrichment.usage.enabled -- (bool) Enable runtime "package in use" SBOM enrichment.
         # Requires the system-probe container (auto-enabled when set to true) for eBPF-based file
         # access tracking, and sets `hostPID: true` on the agent pod. Requires Agent 7.79.0+.
-        enabled: false
+        # Set to false to turn it off. Empty values use the default setting in the datadog agent:
+        # Agent 7.88.0+ turns it on when `datadog.securityAgent.runtime.enabled` is true and so is
+        # `datadog.sbom.containerImage.enabled` or `datadog.sbom.host.enabled`, outside GKE
+        # Autopilot and GDC.
+        enabled:
 
   # Data Security configuration
   dataSecurity:

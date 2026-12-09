@@ -2187,11 +2187,11 @@ spec:
               value: "true"
             - name: DD_SBOM_CONTAINER_IMAGE_ENABLED
               value: "true"
+            - name: DD_SBOM_HOST_ENABLED
+              value: "true"
             - name: DD_SBOM_CONTAINER_IMAGE_ANALYZERS
               value: os
             - name: DD_SBOM_CONTAINER_IMAGE_OVERLAYFS_DIRECT_SCAN
-              value: "true"
-            - name: DD_SBOM_HOST_ENABLED
               value: "true"
             - name: HOST_ROOT
               value: /host/root
@@ -2471,6 +2471,14 @@ spec:
               value: INFO
             - name: DD_DOGSTATSD_PORT
               value: "8125"
+            - name: DD_CONTAINER_IMAGE_ENABLED
+              value: "true"
+            - name: DD_SBOM_ENABLED
+              value: "true"
+            - name: DD_SBOM_CONTAINER_IMAGE_ENABLED
+              value: "true"
+            - name: DD_SBOM_HOST_ENABLED
+              value: "true"
           image: registry.datadoghq.com/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: system-probe

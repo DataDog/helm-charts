@@ -58,9 +58,13 @@
       value: {{ .Values.datadog.securityAgent.compliance.containerExclude | quote }}
     {{- end }}
     {{- end }}
-    {{- if eq (include "should-enable-sbom-enrichment-usage" .) "true" }}
+    {{- if eq (include "should-enable-sbom" .) "true" }}
+    {{- include "sbom-env" (dict "root" . "container" "systemProbe") | indent 4 }}
+    {{- end }}
+    {{- $sbomUsage := include "sbom-enrichment-usage" . }}
+    {{- if and $sbomUsage (ne (include "user-sets-sbom-enrichment-usage" (dict "root" . "container" "systemProbe")) "true") }}
     - name: DD_SBOM_ENRICHMENT_USAGE_ENABLED
-      value: "true"
+      value: {{ $sbomUsage | quote }}
     {{- end }}
     {{- if eq (include "should-enable-config-sync-for-direct-send" .) "true" }}
     {{- if eq (include "should-use-agent-ipc-socket" .) "true" }}
