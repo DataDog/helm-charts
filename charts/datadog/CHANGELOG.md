@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.282.0
+
+* Set the SBOM settings of the Agent container (`DD_CONTAINER_IMAGE_ENABLED`, `DD_SBOM_ENABLED`, `DD_SBOM_CONTAINER_IMAGE_ENABLED` and `DD_SBOM_HOST_ENABLED`) on the `system-probe` container too while the Agent collects SBOMs, so that system-probe defaults `sbom.enrichment.usage.enabled` from the same settings as the Agent. `datadog.sbom.enrichment.usage.enabled` defaults to null, which leaves the Agent default in place, and `false` now sets `DD_SBOM_ENRICHMENT_USAGE_ENABLED=false` alongside them to turn the enrichment off. Agents with DataDog/datadog-agent#59519 turn it on by default where they collect container image or host SBOMs and CWS or FIM runs with eBPF.
+
 ## 3.281.0
 
 * Add `datadog.gpuMonitoring.tracing.enabled` to inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` through the Cluster Agent admission controller (`DD_GPU_TRACING_ENABLED`, requires Cluster Agent 7.85.0+ and `datadog.gpuMonitoring.enabled`). `datadog.gpuMonitoring.tracing.ddTraceVersions` selects the injected tracer versions (`DD_GPU_TRACING_TRACER_VERSIONS`).
