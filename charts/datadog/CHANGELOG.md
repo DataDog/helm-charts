@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.281.2
+
+* Use the `otlp_http` exporter name instead of its deprecated alias `otlphttp` in the default DaemonSet OTel config generated when `otelAgentGateway.enabled` is true and `datadog.otelCollector.config` is empty, for Agent 7.76.0+ (OTel Collector v0.144.0+) and when `agents.image.doNotCheckTag` is true. Older Agent images keep `otlphttp`, which their Collector requires.
+
 ## 3.281.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.1.
