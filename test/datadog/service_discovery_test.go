@@ -3,7 +3,6 @@ package datadog
 import (
 	"bufio"
 	"bytes"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -385,26 +384,6 @@ func decodeResourceByKindAndName(manifest, kind, name string, dest interface{}) 
 	}
 
 	return false
-}
-
-func getDefaultAgentTag(t *testing.T) string {
-	t.Helper()
-
-	valuesFile, err := os.ReadFile("../../charts/datadog/values.yaml")
-	require.NoError(t, err, "couldn't read chart values")
-
-	var values struct {
-		Agents struct {
-			Image struct {
-				Tag string `yaml:"tag"`
-			} `yaml:"image"`
-		} `yaml:"agents"`
-	}
-
-	require.NoError(t, yaml.Unmarshal(valuesFile, &values), "couldn't parse chart values")
-	require.NotEmpty(t, values.Agents.Image.Tag, "expected a default agent tag in values.yaml")
-
-	return values.Agents.Image.Tag
 }
 
 func shouldAutoEnableDiscoveryFromTag(tag string) bool {

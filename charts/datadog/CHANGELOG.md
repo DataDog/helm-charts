@@ -1,8 +1,36 @@
 # Datadog changelog
 
-## 3.277.1
+## 3.281.2
 
 * Use the `otlp_http` exporter name instead of its deprecated alias `otlphttp` in the default DaemonSet OTel config generated when `otelAgentGateway.enabled` is true and `datadog.otelCollector.config` is empty, for Agent 7.76.0+ (OTel Collector v0.144.0+) and when `agents.image.doNotCheckTag` is true. Older Agent images keep `otlphttp`, which their Collector requires.
+
+## 3.281.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.1.
+
+## 3.281.0
+
+* Add `datadog.gpuMonitoring.tracing.enabled` to inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` through the Cluster Agent admission controller (`DD_GPU_TRACING_ENABLED`, requires Cluster Agent 7.85.0+ and `datadog.gpuMonitoring.enabled`). `datadog.gpuMonitoring.tracing.ddTraceVersions` selects the injected tracer versions (`DD_GPU_TRACING_TRACER_VERSIONS`).
+
+## 3.280.0
+
+* Add `datadog.gpuMonitoring.vendor` (`nvidia` by default, or `amd`) to select the GPU vendor, as `features.gpu.vendor` does in the Datadog Operator. With `amd`, the Agent pods get no NVIDIA-only settings (`NVIDIA_VISIBLE_DEVICES`, `DD_ENABLE_NVML_DETECTION`, `CAP_MKNOD`, the NVIDIA device and driver library mounts), `datadog.gpuMonitoring.runtimeClassName: nvidia` is treated as no RuntimeClass, and on Agent 7.86.0+ the AMD GPU check is enabled (`DD_GPU_AMD_ENABLED`, `AMD_VISIBLE_DEVICES`). Unknown vendors fall back to `nvidia` with a warning; GKE Autopilot and GDC ignore `vendor`. No change on upgrade: `nvidia` is the default.
+
+## 3.279.2
+
+* Update `fips.image.tag` to `1.1.35` fixing CVEs and updating packages.
+
+## 3.279.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.0 ([#3033](https://github.com/DataDog/helm-charts/pull/3033)).
+
+## 3.279.0
+
+* Add `datadog.kueue.events.enabled` and `datadog.kaiScheduler.events.enabled` to send the Kueue Workload and KAI PodGroup events from the Cluster Agent leader (`job_scheduler_events` check, requires Cluster Agent 7.87.0+). The Kueue check is then configured with `collect_workload_events: false`. The chart does not configure the `kai_scheduler` check: set `collect_podgroup_events: false` on your own instances.
+
+## 3.278.0
+
+* Enable the Cluster Agent Private Action Runner's built-in Kubernetes remediation actions when `clusterAgent.privateActionRunner.k8sRemediationEnabled` is true, in addition to granting their RBAC. Extend remediation permissions for deployment rollback, StatefulSets, pod deletion, autoscalers, Jobs, and CronJobs. Requires a Cluster Agent image supporting `private_action_runner.kubernetes_remediations_enabled`.
 
 ## 3.277.0
 

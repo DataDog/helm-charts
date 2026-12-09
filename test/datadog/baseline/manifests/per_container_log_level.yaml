@@ -1455,6 +1455,15 @@ rules:
       - list
       - watch
   - apiGroups:
+      - resource.k8s.io
+    resources:
+      - resourceclaims
+      - resourceslices
+      - devicetaintrules
+    verbs:
+      - list
+      - watch
+  - apiGroups:
       - networking.k8s.io
     resources:
       - ingresses
@@ -3102,7 +3111,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/cluster-agent:7.84.6
+          image: registry.datadoghq.com/cluster-agent:7.86.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3175,7 +3184,7 @@ spec:
           command:
             - cp
             - -rf
-          image: registry.datadoghq.com/cluster-agent:7.84.6
+          image: registry.datadoghq.com/cluster-agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: init-volume
           volumeMounts:
