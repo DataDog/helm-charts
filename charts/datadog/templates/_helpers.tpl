@@ -243,18 +243,22 @@ RuntimeClass).
 {{- end -}}
 
 {{/*
-Return true if the user sets the env var .name on the core agent container through datadog.env,
-datadog.envDict, agents.containers.agent.env or agents.containers.agent.envDict.
+Return true if the user sets the env var .name on the container .container (by default agent, the
+core agent container) through datadog.env, datadog.envDict, or the container's env or envDict under
+agents.containers.
 */}}
-{{- define "agent-container-sets-env" -}}
+{{- define "container-sets-env" -}}
 {{- $values := .root.Values -}}
+{{- $container := index $values.agents.containers (default "agent" .container) -}}
 {{- $found := false -}}
-{{- range (concat (default list $values.datadog.env) (default list $values.agents.containers.agent.env)) -}}
+{{- range (list $values.datadog.env $container.env) -}}
+{{- range . -}}
 {{- if eq (default "" .name) $.name -}}
 {{- $found = true -}}
 {{- end -}}
 {{- end -}}
-{{- if or (hasKey (default dict $values.datadog.envDict) .name) (hasKey (default dict $values.agents.containers.agent.envDict) .name) -}}
+{{- end -}}
+{{- if or (hasKey (default dict $values.datadog.envDict) .name) (hasKey (default dict $container.envDict) .name) -}}
 {{- $found = true -}}
 {{- end -}}
 {{- $found -}}
@@ -2293,14 +2297,99 @@ Create RBACs for custom resources
 {{- end -}}
 
 {{/*
-  Return true if SBOM enrichment "package in use" runtime detection is enabled
+  Return the value the chart sets for SBOM enrichment "package in use" runtime detection from
+  datadog.sbom.enrichment.usage.enabled, outside GKE Autopilot and GDC: "true" for true, t or 1, and
+  "false" for false, f or 0, ignoring case. An empty result, for null and any other value, leaves
+  the Agent default in place.
+*/}}
+{{- define "sbom-enrichment-usage" -}}
+  {{- $usage := lower (toString .Values.datadog.sbom.enrichment.usage.enabled) -}}
+  {{- if not (or .Values.providers.gke.autopilot .Values.providers.gke.gdc) -}}
+    {{- if has $usage (list "true" "t" "1") -}}
+      true
+    {{- else if has $usage (list "false" "f" "0") -}}
+      false
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the user sets SBOM enrichment "package in use" runtime detection for the container
+  .container outside datadog.sbom.enrichment.usage.enabled: DD_SBOM_ENRICHMENT_USAGE_ENABLED through
+  env or envDict, or sbom.enrichment.usage.enabled in agents.customAgentConfig, which the agent and
+  system-probe containers read with agents.useConfigMap
+*/}}
+{{- define "user-sets-sbom-enrichment-usage" -}}
+  {{- $usage := .root.Values.agents.customAgentConfig -}}
+  {{- range list "sbom" "enrichment" "usage" -}}
+  {{- $usage = and (kindIs "map" $usage) (get $usage .) -}}
+  {{- end -}}
+  {{- $custom := and .root.Values.agents.useConfigMap (kindIs "map" $usage) (hasKey $usage "enabled") -}}
+  {{- or $custom (eq (include "container-sets-env" (dict "root" .root "name" "DD_SBOM_ENRICHMENT_USAGE_ENABLED" "container" .container)) "true") -}}
+{{- end -}}
+
+{{/*
+  Return true if the chart turns on SBOM enrichment "package in use" runtime detection
 */}}
 {{- define "should-enable-sbom-enrichment-usage" -}}
-  {{- if and .Values.datadog.sbom.enrichment.usage.enabled (not (or .Values.providers.gke.autopilot .Values.providers.gke.gdc)) -}}
+  {{- if eq (include "sbom-enrichment-usage" .) "true" -}}
     true
   {{- else -}}
     false
   {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the Agent collects SBOMs: of container images, of host filesystems, or for
+  the "package in use" enrichment the chart turns on
+*/}}
+{{- define "should-enable-sbom" -}}
+  {{- if or (eq (include "should-enable-sbom-host-fs-collection" .) "true") (eq (include "should-enable-sbom-container-image-collection" .) "true") (eq (include "should-enable-sbom-enrichment-usage" .) "true") -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  The SBOM settings of the agent container, which the system-probe container gets too while the
+  Agent collects SBOMs: from Agent 7.86 system-probe reports runtime usage for the host SBOM with
+  them, and Agents that include DataDog/datadog-agent#59519 default sbom.enrichment.usage.enabled
+  from them in each container. With .container,
+  a setting in the env or envDict of agents.containers.<.container>, which comes after the
+  chart's entry and wins over it, is left to the user. The agent container keeps these settings
+  even where the user sets them too: on a client-side helm upgrade, dropping one of several entries
+  of a name deletes them all.
+*/}}
+{{- define "sbom-env" -}}
+{{- $root := .root -}}
+{{- $own := dict -}}
+{{- if .container -}}
+{{- $container := index $root.Values.agents.containers .container -}}
+{{- range (default list $container.env) -}}
+{{- $_ := set $own (toString .name) true -}}
+{{- end -}}
+{{- range $name, $value := (default dict $container.envDict) -}}
+{{- $_ := set $own $name true -}}
+{{- end -}}
+{{- end -}}
+{{- $env := list (list "DD_CONTAINER_IMAGE_ENABLED" (include "should-enable-container-image-collection" $root)) -}}
+{{- if eq (include "should-enable-sbom" $root) "true" -}}
+{{- $env = append $env (list "DD_SBOM_ENABLED" "true") -}}
+{{- end -}}
+{{- if eq (include "should-enable-sbom-container-image-collection" $root) "true" -}}
+{{- $env = append $env (list "DD_SBOM_CONTAINER_IMAGE_ENABLED" "true") -}}
+{{- end -}}
+{{- if eq (include "should-enable-sbom-host-fs-collection" $root) "true" -}}
+{{- $env = append $env (list "DD_SBOM_HOST_ENABLED" "true") -}}
+{{- end -}}
+{{- range $env -}}
+{{- $name := index . 0 -}}
+{{- if not (hasKey $own $name) }}
+- name: {{ $name }}
+  value: {{ index . 1 | quote }}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
