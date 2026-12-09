@@ -236,8 +236,8 @@ func TestPrivateActionRunnerPacketCapture_AgentVersion(t *testing.T) {
 		enabled       bool
 	}{
 		{name: "7.85 is too old", tag: "7.85.0", enabled: false},
-		{name: "latest resolves to the chart default", tag: "latest", enabled: false},
-		{name: "7 resolves to the chart default", tag: "7", enabled: false},
+		{name: "latest resolves to the chart default", tag: "latest", enabled: defaultAgentVersionMeetsConstraint(t, ">= 7.86.0-0")},
+		{name: "7 resolves to the chart default", tag: "7", enabled: defaultAgentVersionMeetsConstraint(t, ">= 7.86.0-0")},
 		{name: "7.86 release candidate", tag: "7.86.0-rc.1", enabled: true},
 		{name: "7.86", tag: "7.86.0", enabled: true},
 		{name: "7.86 with build suffix", tag: "7.86.1-jmx", enabled: true},

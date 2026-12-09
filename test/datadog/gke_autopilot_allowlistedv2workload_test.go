@@ -90,6 +90,29 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 			},
 		},
 		{
+			name: "gpu monitoring with vendor amd",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "false",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.gpuMonitoring.enabled":     "true",
+					"datadog.gpuMonitoring.vendor":      "amd",
+					"agents.image.tag":                  "7.86.0",
+				},
+			},
+			// GPU Monitoring already fails these constraints on main (gpu-devices hostPath, MKNOD). vendor is
+			// ignored here, so vendor amd keeps the NVIDIA defaults and changes nothing for admission.
+			assertions: func(t *testing.T, manifest string) {
+				assertGPUVendorIgnored(t, manifest)
+			},
+		},
+		{
 			name: "service discovery disabled",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

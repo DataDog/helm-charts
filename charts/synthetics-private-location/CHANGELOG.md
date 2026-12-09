@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 1.3.1
+
+* Update private location image version to `1.76.3`.
+
 ## 1.3.0
 
 * Set `automountServiceAccountToken: false` on the single-container Deployment, matching the multi-container Deployment. The worker reads its config from a mounted Secret and never calls the Kubernetes API, so it does not need a ServiceAccount token. Dropping the token means a compromise of the worker container cannot use it to reach the Kubernetes API.

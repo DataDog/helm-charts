@@ -22,6 +22,11 @@ type ExpectedIpcEnv struct {
 }
 
 func Test_otelAgentConfigs(t *testing.T) {
+	defaultIpcEnv := ExpectedIpcEnv{ipcPort: "5009", ipcConfigRefreshInterval: "60"}
+	if defaultAgentVersionMeetsConstraint(t, ">= 7.85.0-0") {
+		defaultIpcEnv = ExpectedIpcEnv{ipcUseSocket: "true", ipcConfigRefreshInterval: "60"}
+	}
+
 	tests := []struct {
 		name           string
 		command        common.HelmCommand
@@ -41,11 +46,8 @@ func Test_otelAgentConfigs(t *testing.T) {
 					"datadog.otelCollector.enabled": "true",
 				},
 			},
-			expectedIpcEnv: ExpectedIpcEnv{
-				ipcPort:                  "5009",
-				ipcConfigRefreshInterval: "60",
-			},
-			assertions: verifyOtelAgentEnvVars,
+			expectedIpcEnv: defaultIpcEnv,
+			assertions:     verifyOtelAgentEnvVars,
 		},
 		{
 			name: "agent with unix socket support uses the socket",

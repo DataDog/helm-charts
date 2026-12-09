@@ -1273,6 +1273,12 @@ datadog:
     # With datadog.gpuMonitoring.enabled, it also maps KAI fractional GPUs to the containers using them.
     enabled: false
 
+    events:
+      # datadog.kaiScheduler.events.enabled -- Send the KAI PodGroup events from the Cluster Agent leader instead of the node Agent kai_scheduler check (Requires Cluster Agent 7.87.0+, datadog.kaiScheduler.enabled and datadog.leaderElection)
+      # The chart does not configure the kai_scheduler check, so set `collect_podgroup_events: false` on your own
+      # kai_scheduler instances, or each event is sent twice. Ignored, with a notice, if a requirement is not met.
+      enabled: false
+
   kueue:
     # datadog.kueue.enabled -- Enable Kueue metadata collection in the Cluster Agent and the Kueue check (Requires Agent and Cluster Agent 7.82.0+. Kueue with more than one replica requires Agent 7.86.0+)
     # The Kueue check runs as an endpoints check against each Kueue controller pod, so it requires
@@ -1281,6 +1287,12 @@ datadog:
 
     # datadog.kueue.collectWorkloadEvents -- Collect Kueue Workload lifecycle events. Grants the node Agent read access to Kueue Workloads
     collectWorkloadEvents: true
+
+    events:
+      # datadog.kueue.events.enabled -- Send the Kueue Workload events from the Cluster Agent leader instead of the Kueue check (Requires Cluster Agent 7.87.0+, datadog.kueue.enabled and datadog.leaderElection)
+      # It sets `collect_workload_events: false` on the Kueue check so events are not sent twice.
+      # Ignored, with a notice, if a requirement is not met: the Kueue check then keeps sending the events.
+      enabled: false
 
     metricsService:
       # datadog.kueue.metricsService.name -- Name of the Service exposing the Kueue controller metrics
@@ -1379,8 +1391,22 @@ datadog:
     # opt back in; expect it to be removed in a future release.
     enableEbpfProbes: false
 
-    # datadog.gpuMonitoring.runtimeClassName -- Runtime class name for the agent pods to get access to NVIDIA resources. Can be left empty to use the default runtime class.
+    # datadog.gpuMonitoring.runtimeClassName -- Runtime class name for the agent pods to get access to GPU resources. Set to `""` to use the default runtime class.
+    # With `vendor: amd`, `nvidia` is treated as no RuntimeClass.
     runtimeClassName: "nvidia"
+
+    # datadog.gpuMonitoring.vendor -- GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC.
+    vendor: "nvidia"
+
+    tracing:
+      # datadog.gpuMonitoring.tracing.enabled -- Inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` (Requires Cluster Agent 7.85.0+, datadog.gpuMonitoring.enabled and clusterAgent.admissionController.enabled)
+      enabled: false
+
+      # datadog.gpuMonitoring.tracing.ddTraceVersions -- Tracer versions to inject, by language. Replaces the Agent default (`c: "0"`), so keep `c` when adding a language
+      # @default -- `{}` (Agent default: `{c: "0"}`)
+      ddTraceVersions: {}
+      #   c: "0"
+      #   python: "3"
 
   # Software Bill of Materials configuration
   sbom:
@@ -1699,7 +1725,7 @@ clusterAgent:
     name: cluster-agent
 
     # clusterAgent.image.tag -- Cluster Agent image tag to use
-    tag: 7.84.6
+    tag: 7.86.1
 
     # clusterAgent.image.digest -- Cluster Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -2091,10 +2117,9 @@ clusterAgent:
     # clusterAgent.privateActionRunner.apiKeyOnlyEnrollment -- Enroll using only the API key, without requiring an app key
     apiKeyOnlyEnrollment: false
 
-    # clusterAgent.privateActionRunner.k8sRemediationEnabled -- Enable k8s remediation RBAC for the Private Action Runner
-    ## When enabled, a ClusterRole and ClusterRoleBinding are created granting the Cluster Agent
-    ## permissions to read/patch workloads (Deployments, DaemonSets, StatefulSets, ReplicaSets, Pods)
-    ## and manage ConfigMaps and Events cluster-wide.
+    # clusterAgent.privateActionRunner.k8sRemediationEnabled -- Enable the built-in Kubernetes remediation actions and their cluster-wide RBAC on the Cluster Agent Private Action Runner.
+    # Requires the Cluster Agent Private Action Runner to be enabled and an Agent supporting private_action_runner.kubernetes_remediations_enabled.
+    # Kubernetes Actions is configured separately with datadog.kubernetesActions.enabled.
     k8sRemediationEnabled: false
 
   # clusterAgent.livenessProbe -- Override default Cluster Agent liveness probe settings
@@ -2280,7 +2305,7 @@ fips:
     name: fips-proxy
 
     # fips.image.tag -- Define the FIPS sidecar container version to use.
-    tag: 1.1.33
+    tag: 1.1.35
 
     # fips.image.pullPolicy -- Datadog the FIPS sidecar image pull policy
     pullPolicy: IfNotPresent
@@ -2324,7 +2349,7 @@ agents:
 
     # agents.image.tag -- Define the Agent version to use
     # Set a pinned version here. Do not append build variants: put `full` or `jmx` in `agents.image.tagSuffix`, and enable FIPS with `useFIPSAgent`. To stay on the latest stable Agent, leave this unset and upgrade the chart periodically.
-    tag: 7.84.6
+    tag: 7.86.1
 
     # agents.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -3052,7 +3077,7 @@ clusterChecksRunner:
     name: agent
 
     # clusterChecksRunner.image.tag -- Define the Agent version to use
-    tag: 7.84.6
+    tag: 7.86.1
 
     # clusterChecksRunner.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
