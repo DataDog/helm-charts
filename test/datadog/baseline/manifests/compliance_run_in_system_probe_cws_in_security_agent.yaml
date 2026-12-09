@@ -1497,6 +1497,15 @@ rules:
       - list
       - watch
   - apiGroups:
+      - resource.k8s.io
+    resources:
+      - resourceclaims
+      - resourceslices
+      - devicetaintrules
+    verbs:
+      - list
+      - watch
+  - apiGroups:
       - networking.k8s.io
     resources:
       - ingresses
@@ -2139,8 +2148,8 @@ spec:
               value: "false"
             - name: DD_PROCESS_CONFIG_RUN_IN_CORE_AGENT_ENABLED
               value: "true"
-            - name: DD_AGENT_IPC_PORT
-              value: "5009"
+            - name: DD_AGENT_IPC_USE_SOCKET
+              value: "true"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "60"
             - name: DD_LOG_LEVEL
@@ -2223,7 +2232,7 @@ spec:
               value: "false"
             - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED
               value: "true"
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2305,7 +2314,7 @@ spec:
               mountPropagation: None
               name: cgroups
               readOnly: true
-            - mountPath: /etc/passwd
+            - mountPath: /host/etc/passwd
               name: passwd
               readOnly: true
             - mountPath: /opt/datadog-agent/run
@@ -2383,7 +2392,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             initialDelaySeconds: 15
@@ -2476,11 +2485,11 @@ spec:
               value: "true"
             - name: DD_COMPLIANCE_CONFIG_HOST_BENCHMARKS_ENABLED
               value: "true"
-            - name: DD_AGENT_IPC_PORT
-              value: "5009"
+            - name: DD_AGENT_IPC_USE_SOCKET
+              value: "true"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "60"
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: system-probe
           resources: {}
@@ -2527,6 +2536,9 @@ spec:
               subPath: system-probe.yaml
             - mountPath: /var/run/sysprobe
               name: sysprobe-socket-dir
+              readOnly: false
+            - mountPath: /opt/datadog-agent/run
+              name: datadogrun
               readOnly: false
             - mountPath: /host/proc
               mountPropagation: None
@@ -2651,7 +2663,7 @@ spec:
               value: "true"
             - name: DD_DOGSTATSD_SOCKET
               value: /var/run/datadog/dsd.socket
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: security-agent
           resources: {}
@@ -2694,7 +2706,7 @@ spec:
           command:
             - bash
             - -c
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources: {}
@@ -2735,7 +2747,7 @@ spec:
               value: "true"
             - name: DD_OTLP_CONFIG_LOGS_ENABLED
               value: "false"
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: init-config
           resources: {}
@@ -2762,7 +2774,7 @@ spec:
             - cp
             - /etc/config/system-probe-seccomp.json
             - /host/var/lib/kubelet/seccomp/system-probe
-          image: registry.datadoghq.com/agent:7.84.6
+          image: registry.datadoghq.com/agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: seccomp-setup
           resources: {}
@@ -3165,7 +3177,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/cluster-agent:7.84.6
+          image: registry.datadoghq.com/cluster-agent:7.86.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3238,7 +3250,7 @@ spec:
           command:
             - cp
             - -rf
-          image: registry.datadoghq.com/cluster-agent:7.84.6
+          image: registry.datadoghq.com/cluster-agent:7.86.1
           imagePullPolicy: IfNotPresent
           name: init-volume
           volumeMounts:

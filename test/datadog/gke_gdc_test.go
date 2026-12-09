@@ -45,6 +45,28 @@ func Test_gdcConfigs(t *testing.T) {
 			assertions: verifyDaemonsetGDCConstraints,
 		},
 		{
+			name: "gpu monitoring with vendor amd",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":  "datadog-secret",
+					"datadog.appKeyExistingSecret":  "datadog-secret",
+					"agents.image.doNotCheckTag":    "true",
+					"providers.gke.gdc":             "true",
+					"datadog.gpuMonitoring.enabled": "true",
+					"datadog.gpuMonitoring.vendor":  "amd",
+				},
+			},
+			// GPU Monitoring already fails these constraints on main (gpu-devices hostPath, MKNOD). vendor is
+			// ignored here, so vendor amd keeps the NVIDIA defaults and changes nothing for admission.
+			assertions: func(t *testing.T, manifest string) {
+				assertGPUVendorIgnored(t, manifest)
+			},
+		},
+		{
 			name: "service discovery disabled",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

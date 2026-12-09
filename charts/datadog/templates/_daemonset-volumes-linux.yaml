@@ -267,7 +267,7 @@
     secretName: datadog-kubelet-cert
   name: kubelet-cert-volume
 {{- end }}
-{{- if .Values.datadog.gpuMonitoring.enabled }}
+{{- if and .Values.datadog.gpuMonitoring.enabled (eq (include "gpu-monitoring-vendor" .) "nvidia") }}
 - name: gpu-devices
   hostPath:
     path: /dev/null
