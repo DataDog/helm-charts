@@ -1,6 +1,6 @@
 # CloudPrem
 
-![Version: 0.7.0](https://img.shields.io/badge/Version-0.7.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.37](https://img.shields.io/badge/AppVersion-v0.1.37-informational?style=flat-square)
+![Version: 0.7.1](https://img.shields.io/badge/Version-0.7.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.37](https://img.shields.io/badge/AppVersion-v0.1.37-informational?style=flat-square)
 
 ## Using the Datadog Helm repository
 
@@ -252,6 +252,7 @@ This command removes all the Kubernetes resources associated with the chart and 
 |ingress.public.extraAnnotations | dict | {} | Annotations to add to the public ingress resource|
 |ingress.public.host | string | null | Hostname for public ingress access|
 |ingress.public.name | string | null | Name of the public ingress resource|
+|ingress.public.sslPolicy | string | ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09 | ELB security policy for the public ALB's HTTPS listener (`alb.ingress.kubernetes.io/ssl-policy`). Only used with `ingressClassName: alb`; set to `""` to use the AWS Load Balancer Controller default (ELBSecurityPolicy-2016-08). An `alb.ingress.kubernetes.io/ssl-policy` entry in `extraAnnotations` takes precedence|
 |serviceAccount.create | bool | true | Whether to create a new Kubernetes service account|
 |serviceAccount.eksRoleName | string | null | IAM role name to associate with the service account|
 |serviceAccount.extraAnnotations | dict | {} | Extra annotations to add to the service account|

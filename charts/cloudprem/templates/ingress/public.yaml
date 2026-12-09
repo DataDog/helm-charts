@@ -2,6 +2,7 @@
 {{- $labels := include "quickwit.labels" . }}
 {{- $ingress := .Values.ingress.public }}
 {{- $ingressClassName := $ingress.ingressClassName }}
+{{- $extraAnnotations := $ingress.extraAnnotations | default dict }}
 
 {{- if $ingress.enabled }}
 apiVersion: networking.k8s.io/v1
@@ -19,6 +20,9 @@ metadata:
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/healthcheck-path: /grpc.health.v1.Health/Check
     alb.ingress.kubernetes.io/success-codes: '0'
+    {{- if and $ingress.sslPolicy (not (hasKey $extraAnnotations "alb.ingress.kubernetes.io/ssl-policy")) }}
+    alb.ingress.kubernetes.io/ssl-policy: {{ $ingress.sslPolicy | quote }}
+    {{- end }}
     {{- else if regexMatch "nginx" $ingressClassName }}
     nginx.ingress.kubernetes.io/backend-protocol: GRPC
     nginx.ingress.kubernetes.io/grpc-backend: "true"

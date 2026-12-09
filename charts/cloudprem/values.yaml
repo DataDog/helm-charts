@@ -1278,6 +1278,13 @@ ingress:
     # When using `alb`, the ingress controller will provision an internet-facing ALB in the cluster's public subnets.
     # When using `*nginx*`, the ingress controller will create a LoadBalancer service.
     ingressClassName: alb
+    # ELB security policy (TLS versions and ciphers) for the internet-facing ALB's HTTPS listener,
+    # set through the `alb.ingress.kubernetes.io/ssl-policy` annotation. Only used when `ingressClassName` is `alb`.
+    # Without it, the AWS Load Balancer Controller applies ELBSecurityPolicy-2016-08, which accepts TLS 1.0 and 1.1.
+    # The default allows only TLS 1.3 and TLS 1.2 with forward-secret AES-GCM ciphers, and post-quantum hybrid key exchange.
+    # Set to "" to fall back to the controller's default. An `alb.ingress.kubernetes.io/ssl-policy` key in
+    # `extraAnnotations` takes precedence over this value.
+    sslPolicy: ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
     extraAnnotations: {}
     host: ""
     tls: []

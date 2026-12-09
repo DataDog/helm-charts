@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+* Set `alb.ingress.kubernetes.io/ssl-policy` on the public ALB ingress, from the new `ingress.public.sslPolicy` value (default `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`: TLS 1.3 and TLS 1.2 with ECDHE AES-GCM only). Previously the AWS Load Balancer Controller default `ELBSecurityPolicy-2016-08` applied, which accepts TLS 1.0/1.1, CBC and static-RSA ciphers. Set `ingress.public.sslPolicy: ""` to keep the controller default; an `ssl-policy` key in `ingress.public.extraAnnotations` still takes precedence.
+
 ## 0.7.0
 
 * Update Docker image to `v0.1.37`.
