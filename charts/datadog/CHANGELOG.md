@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.281.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.1.
+
 ## 3.281.0
 
 * Add `datadog.gpuMonitoring.tracing.enabled` to inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` through the Cluster Agent admission controller (`DD_GPU_TRACING_ENABLED`, requires Cluster Agent 7.85.0+ and `datadog.gpuMonitoring.enabled`). `datadog.gpuMonitoring.tracing.ddTraceVersions` selects the injected tracer versions (`DD_GPU_TRACING_TRACER_VERSIONS`).
