@@ -2021,7 +2021,8 @@ Create RBACs for custom resources
 {{- end -}}
 
 {{/*
-  Return true if SBOM enrichment "package in use" runtime detection is enabled
+  Return true if the chart turns on SBOM enrichment "package in use" runtime detection:
+  datadog.sbom.enrichment.usage.enabled is true, outside GKE Autopilot and GDC
 */}}
 {{- define "should-enable-sbom-enrichment-usage" -}}
   {{- if and .Values.datadog.sbom.enrichment.usage.enabled (not (or .Values.providers.gke.autopilot .Values.providers.gke.gdc)) -}}
@@ -2029,6 +2030,48 @@ Create RBACs for custom resources
   {{- else -}}
     false
   {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the Agent collects SBOMs: of container images, of host filesystems, or for
+  the "package in use" enrichment the chart turns on
+*/}}
+{{- define "should-enable-sbom" -}}
+  {{- if or (eq (include "should-enable-sbom-host-fs-collection" .) "true") (eq (include "should-enable-sbom-container-image-collection" .) "true") (eq (include "should-enable-sbom-enrichment-usage" .) "true") -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  The SBOM settings of the Agent container, which the System Probe container gets too while the
+  Agent collects SBOMs: while datadog.sbom.enrichment.usage.enabled is null, each defaults
+  sbom.enrichment.usage.enabled from them. A false value turns the enrichment off in both.
+*/}}
+{{- define "sbom-env" -}}
+- name: DD_CONTAINER_IMAGE_ENABLED
+  value: {{ include "should-enable-container-image-collection" . | quote }}
+{{- if eq (include "should-enable-sbom" .) "true" }}
+- name: DD_SBOM_ENABLED
+  value: "true"
+{{- end }}
+{{- if eq (include "should-enable-sbom-container-image-collection" .) "true" }}
+- name: DD_SBOM_CONTAINER_IMAGE_ENABLED
+  value: "true"
+{{- end }}
+{{- if eq (include "should-enable-sbom-host-fs-collection" .) "true" }}
+- name: DD_SBOM_HOST_ENABLED
+  value: "true"
+{{- end }}
+{{- $usage := .Values.datadog.sbom.enrichment.usage.enabled }}
+{{- if eq (include "should-enable-sbom-enrichment-usage" .) "true" }}
+- name: DD_SBOM_ENRICHMENT_USAGE_ENABLED
+  value: "true"
+{{- else if and (kindIs "bool" $usage) (not $usage) }}
+- name: DD_SBOM_ENRICHMENT_USAGE_ENABLED
+  value: "false"
+{{- end }}
 {{- end -}}
 
 {{/*

@@ -58,9 +58,8 @@
       value: {{ .Values.datadog.securityAgent.compliance.containerExclude | quote }}
     {{- end }}
     {{- end }}
-    {{- if eq (include "should-enable-sbom-enrichment-usage" .) "true" }}
-    - name: DD_SBOM_ENRICHMENT_USAGE_ENABLED
-      value: "true"
+    {{- if eq (include "should-enable-sbom" .) "true" }}
+    {{- include "sbom-env" . | nindent 4 }}
     {{- end }}
     {{- if eq (include "should-enable-config-sync-for-direct-send" .) "true" }}
     {{- if eq (include "should-use-agent-ipc-socket" .) "true" }}
