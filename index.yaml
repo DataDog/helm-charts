@@ -45221,6 +45221,30 @@ entries:
         - name: Chart Source
           url: https://github.com/DataDog/helm-charts/tree/main/charts/observability-pipelines-worker
     apiVersion: v2
+    appVersion: 2.27.0
+    created: "2026-12-10T21:20:33.04033138Z"
+    description: Observability Pipelines Worker
+    digest: 0fec2ccac4fff42e78b3acee2a32228ee9b3ce9ebac90459a563e8f4eaededba
+    home: https://www.datadoghq.com
+    icon: https://static.datadoghq.com/static/images/logos/_datadog_avatar.svg
+    keywords:
+    - observability
+    - logs
+    - metrics
+    - traces
+    maintainers:
+    - email: support@datadoghq.com
+      name: Datadog
+    name: observability-pipelines-worker
+    type: application
+    urls:
+    - https://github.com/DataDog/helm-charts/releases/download/observability-pipelines-worker-2.27.0/observability-pipelines-worker-2.27.0.tgz
+    version: 2.27.0
+  - annotations:
+      artifacthub.io/links: |
+        - name: Chart Source
+          url: https://github.com/DataDog/helm-charts/tree/main/charts/observability-pipelines-worker
+    apiVersion: v2
     appVersion: 2.26.2
     created: "2026-11-24T15:35:47.665037908Z"
     description: Observability Pipelines Worker
@@ -51309,4 +51333,4 @@ entries:
     urls:
     - https://github.com/DataDog/helm-charts/releases/download/synthetics-private-location-0.1.0/synthetics-private-location-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-10T16:04:41.482019506Z"
+generated: "2026-12-10T21:20:33.04208986Z"
