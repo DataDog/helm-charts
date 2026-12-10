@@ -86,3 +86,24 @@ Setting this flag requires:
 
 Without any of these prerequisites, your Datadog Agent will not function properly.
 {{- end }}
+
+{{- if and (semverCompare ">=1.33.0-0" $version) (or .Values.datadogMonitor.enabled .Values.datadogGenericResource.enabled) }}
+{{- if and (eq (include "state-polling-enabled-value" .) "") (ne (include "env-sets-state-polling" .) "true") }}
+
+##############################################################################
+####               WARNING: State polling default will change.            ####
+##############################################################################
+
+`statePolling.enabled` is not set, so it defaults to `true`: the Operator polls
+the live state of DatadogMonitor and DatadogGenericResource (`monitor` and `slo`)
+resources from the Datadog API on every requeue (`DD_STATE_POLLING_ENABLED=true`).
+This can hit Datadog API rate limits and slow down create, update, and delete
+operations.
+
+The default value of `statePolling.enabled` will change to `false` in the next
+chart version. Set `statePolling.enabled` explicitly to silence this warning:
+- `true` if you rely on `status.monitorState` (DatadogMonitor) or `status.state`
+  (DatadogGenericResource).
+- `false` to disable state polling now.
+{{- end }}
+{{- end }}

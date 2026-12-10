@@ -110,6 +110,10 @@ datadogMonitor:
 datadogSLO:
   # datadogSLO.enabled -- Enables the Datadog SLO controller
   enabled: false
+statePolling:
+  # statePolling.enabled -- (bool) Enables periodic live-state polling for DatadogMonitor and DatadogGenericResource (`monitor` and `slo` types) resources. Polling calls the Datadog API on every requeue, which can hit API rate limits and slow down create, update, and delete operations. Sets `DD_STATE_POLLING_ENABLED` on the Operator. When unset, defaults to `true` and the chart displays a warning; the default will change to `false` in the next chart version. Requires v1.33.0+
+  # @default -- true
+  enabled:
 remoteConfiguration:
   # remoteConfiguration.enabled -- If true, enables Remote Configuration in the Datadog Operator (beta). Requires clusterName, API and App keys to be set.
   enabled: false
