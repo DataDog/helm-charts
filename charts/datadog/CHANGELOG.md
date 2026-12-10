@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.281.3
+## 3.281.4
 
 * Create the OTel Collector ClusterRole rules for the Kubernetes Attributes Processor when it uses its new name, `k8s_attributes` (or `k8s_attributes/<name>`), in `datadog.otelCollector.config` or `otelAgentGateway.config`. Previously only the deprecated `k8sattributes` name was detected, so the processor was left without permission to read pods, namespaces and replicasets. The deprecated name is still supported.
+
+## 3.281.3
+
+* Mount the container and pod log volumes in the DaemonSet `otel-agent` container when `datadog.otelCollector.logs.enabled` is true and the OTel Collector config uses the File Log Receiver under its new name, `file_log` (or `file_log/<name>`). Previously only the deprecated `filelog` name was detected, so the receiver couldn't read `/var/log/pods` and `/var/log/containers`. The deprecated name is still supported.
 
 ## 3.281.2
 
