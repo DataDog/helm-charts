@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.281.4
+
+* Honor `agents.image.doNotCheckTag` when rendering a standalone DDOT Collector with a custom Agent tag.
+
 ## 3.281.3
 
 * Mount the container and pod log volumes in the DaemonSet `otel-agent` container when `datadog.otelCollector.logs.enabled` is true and the OTel Collector config uses the File Log Receiver under its new name, `file_log` (or `file_log/<name>`). Previously only the deprecated `filelog` name was detected, so the receiver couldn't read `/var/log/pods` and `/var/log/containers`. The deprecated name is still supported.
