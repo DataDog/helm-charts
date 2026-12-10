@@ -1,8 +1,16 @@
 # Datadog changelog
 
-## 3.283.0
+## 3.284.0
 
 * Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.
+
+## 3.283.0
+
+* [Host Profiler] Mark the Host Profiler as Limited Availability (LA). The `host-profiler` container and its seccomp setup init container now use the official `<registry>/ddot-ebpf` image, with the tag taken from `agents.image.tag` (like the standalone `ddot-collector` image), instead of `datadog/ddot-ebpf-dev:nightly-latest`. Requires Agent 7.86.0+ unless `agents.image.doNotCheckTag` is set, and fails to render with `useFIPSAgent` since ddot-ebpf has no FIPS variant. The experimental `datadog.hostProfiler.image` option is removed and has no effect; use `registry` to pull from a mirror.
+
+## 3.282.1
+
+* Create the OTel Collector ClusterRole rules for the Kubernetes Attributes Processor when it uses its new name, `k8s_attributes` (or `k8s_attributes/<name>`), in `datadog.otelCollector.config` or `otelAgentGateway.config`. Previously only the deprecated `k8sattributes` name was detected, so the processor was left without permission to read pods, namespaces and replicasets. The deprecated name is still supported.
 
 ## 3.282.0
 
