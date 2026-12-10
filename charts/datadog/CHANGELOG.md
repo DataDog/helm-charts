@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.282.0
+## 3.283.0
 
 * [Host Profiler] Mark the Host Profiler as Limited Availability (LA). The `host-profiler` container and its seccomp setup init container now use the official `<registry>/ddot-ebpf` image, with the tag taken from `agents.image.tag` (like the standalone `ddot-collector` image), instead of `datadog/ddot-ebpf-dev:nightly-latest`. Requires Agent 7.86.0+ unless `agents.image.doNotCheckTag` is set, and fails to render with `useFIPSAgent` since ddot-ebpf has no FIPS variant. The experimental `datadog.hostProfiler.image` option is removed and has no effect; use `registry` to pull from a mirror.
+
+## 3.282.0
+
+* Leave the SBOM analyzers to the Agent by default: `datadog.sbom.host.analyzers` and `datadog.sbom.containerImage.analyzers` now default to `[]`, in place of `["os"]`, and the chart sets `DD_SBOM_HOST_ANALYZERS` and `DD_SBOM_CONTAINER_IMAGE_ANALYZERS` only from analyzers set in the values. Released Agents default to `["os"]`, so their scans stay the same, except where the analyzers come from `datadog.env`, `datadog.envDict`, `datadog.envFrom`, `agents.containers.agent.envFrom` or `agents.customAgentConfig`: the old default overrode those, and they now take effect. A release that sets either variable through `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` loses it on the first `helm upgrade` to this version: Helm's client-side upgrade (Helm 3, and Helm 4 on a release Helm 3 installed) patches away every entry of a name the chart stops listing. The next `helm upgrade`, or this one with `--force`, restores it. To pin OS packages alone, set the analyzers to `["os"]`.
 
 ## 3.281.3
 

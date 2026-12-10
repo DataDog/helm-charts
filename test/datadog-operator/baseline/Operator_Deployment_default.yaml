@@ -7,7 +7,7 @@ metadata:
   namespace: datadog-agent
   labels:
     app.kubernetes.io/name: datadog-operator
-    helm.sh/chart: datadog-operator-2.34.0-dev.2
+    helm.sh/chart: datadog-operator-2.34.0-dev.3
     app.kubernetes.io/instance: datadog-operator
     app.kubernetes.io/version: "1.33.0-rc.2"
     app.kubernetes.io/managed-by: Helm
@@ -57,6 +57,8 @@ spec:
             - name: DD_TOOL_VERSION
               value: helm
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
+              value: "true"
+            - name: DD_STATE_POLLING_ENABLED
               value: "true"
           args:
             - "-logEncoder=json"
