@@ -100,8 +100,8 @@ resources from the Datadog API on every requeue (`DD_STATE_POLLING_ENABLED=true`
 This can hit Datadog API rate limits and slow down create, update, and delete
 operations.
 
-The default value of `statePolling.enabled` will change to `false` in the next
-chart version. Set `statePolling.enabled` explicitly to silence this warning:
+The default value of `statePolling.enabled` will change to `false` with
+Operator 1.34.0. Set `statePolling.enabled` explicitly to silence this warning:
 - `true` if you rely on `status.monitorState` (DatadogMonitor) or `status.state`
   (DatadogGenericResource).
 - `false` to disable state polling now.
