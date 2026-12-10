@@ -947,12 +947,12 @@ The `-jmx` and `-full` suffixes are dropped since ddot-ebpf has no such variants
 */}}
 {{- define "ddot-ebpf-image" -}}
 {{- if eq (include "use-fips-images" .Values) "true" -}}
-{{- fail "The host profiler (ddot-ebpf) image has no FIPS variant. Set datadog.hostProfiler.enabled to false or useFIPSAgent to false." -}}
+{{- fail "The Host Profiler (ddot-ebpf) image has no FIPS variant. Set datadog.hostProfiler.enabled to false or useFIPSAgent to false." -}}
 {{- end -}}
 {{- $tag := .Values.agents.image.tag | toString | trimSuffix "-jmx" | trimSuffix "-full" -}}
 {{/* Floating tags (e.g. `latest`, `7`) resolve to the chart fallback version in `get-agent-version`, so skip the version guard for them. */}}
 {{- if and (not .Values.agents.image.doNotCheckTag) (contains "." $tag) (semverCompare "<7.86.0-0" (include "get-agent-version" .)) -}}
-{{- fail "The host profiler (ddot-ebpf) image is only available from 7.86.0. Upgrade agents.image.tag to 7.86.0+ or set agents.image.doNotCheckTag to true." -}}
+{{- fail "The Host Profiler (ddot-ebpf) image is only available from 7.86.0. Upgrade agents.image.tag to 7.86.0+ or set agents.image.doNotCheckTag to true." -}}
 {{- end -}}
 {{ include "image-path" (dict "root" .Values "image" (dict "name" "ddot-ebpf" "tag" $tag)) }}
 {{- end -}}
