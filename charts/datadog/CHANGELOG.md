@@ -1,8 +1,24 @@
 # Datadog changelog
 
-## 3.280.1
+## 3.281.4
 
 * Stop rendering an empty `allowedFlexVolumes` list in the OpenShift SecurityContextConstraints of the agent. OpenShift drops the empty field from the stored object, so GitOps tools reported the SCC as permanently out of sync. The field had no effect because `flexVolume` is not in the allowed `volumes` list.
+
+## 3.281.3
+
+* Mount the container and pod log volumes in the DaemonSet `otel-agent` container when `datadog.otelCollector.logs.enabled` is true and the OTel Collector config uses the File Log Receiver under its new name, `file_log` (or `file_log/<name>`). Previously only the deprecated `filelog` name was detected, so the receiver couldn't read `/var/log/pods` and `/var/log/containers`. The deprecated name is still supported.
+
+## 3.281.2
+
+* Use the `otlp_http` exporter name instead of its deprecated alias `otlphttp` in the default DaemonSet OTel config generated when `otelAgentGateway.enabled` is true and `datadog.otelCollector.config` is empty, for Agent 7.76.0+ (OTel Collector v0.144.0+) and when `agents.image.doNotCheckTag` is true. Older Agent images keep `otlphttp`, which their Collector requires.
+
+## 3.281.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.1.
+
+## 3.281.0
+
+* Add `datadog.gpuMonitoring.tracing.enabled` to inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` through the Cluster Agent admission controller (`DD_GPU_TRACING_ENABLED`, requires Cluster Agent 7.85.0+ and `datadog.gpuMonitoring.enabled`). `datadog.gpuMonitoring.tracing.ddTraceVersions` selects the injected tracer versions (`DD_GPU_TRACING_TRACER_VERSIONS`).
 
 ## 3.280.0
 

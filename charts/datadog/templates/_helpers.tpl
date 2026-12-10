@@ -12,7 +12,7 @@
 {{- $version = "6.55.1" -}}
 {{- end -}}
 {{- if and (eq $length 1) (or (eq $version "7") (eq $version "latest")) -}}
-{{- $version = "7.86.0" -}}
+{{- $version = "7.86.1" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -25,7 +25,7 @@
 {{- $version := .Values.clusterChecksRunner.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.0" -}}
+{{- $version = "7.86.1" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -37,7 +37,7 @@
 {{- $version := .Values.clusterAgent.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.0" -}}
+{{- $version = "7.86.1" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -427,6 +427,18 @@ false
 {{- end -}}
 
 {{/*
+Return true if the Cluster Agent admission controller should inject the GPU tracer into GPU workloads.
+Requires datadog.gpuMonitoring.tracing.enabled, GPU monitoring, the admission controller, and Cluster Agent 7.85.0 or newer.
+*/}}
+{{- define "should-enable-gpu-tracing" -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.tracing.enabled .Values.clusterAgent.admissionController.enabled (eq (include "should-deploy-cluster-agent" .) "true") (or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.85.0-0" (include "get-cluster-agent-version" .))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if KAI Scheduler metadata collection should be enabled in the Cluster Agent.
 Requires datadog.kaiScheduler.enabled, a deployed Cluster Agent, and Cluster Agent 7.86.0 or newer.
 */}}
@@ -632,13 +644,13 @@ Return true if k8sattributes RBAC rules should be added to the OTel Agent Cluste
 {{- end -}}
 
 {{/*
-Return true if conatiner and pod logs volumes should be mounted in the OTel Agent container
+Return true if container and pod logs volumes should be mounted in the OTel Agent container (config uses the file_log receiver, or its deprecated name filelog)
 */}}
 {{- define "should-mount-logs-for-otel-agent" -}}
 {{- $return := false }}
 {{- $config := .Values.datadog.otelCollector.config | default "" | fromYaml }}
 {{- range $key, $val := $config.receivers }}
-  {{- if hasPrefix "filelog" $key }}
+  {{- if or (hasPrefix "file_log" $key) (hasPrefix "filelog" $key) }}
     {{- $return = true }}
   {{- end }}
 {{- end }}
@@ -646,13 +658,13 @@ Return true if conatiner and pod logs volumes should be mounted in the OTel Agen
 {{- end -}}
 
 {{/*
-Return true if container and pod logs volumes should be mounted in the OTel Agent container in Gateway
+Return true if container and pod logs volumes should be mounted in the OTel Agent container in Gateway (config uses the file_log receiver, or its deprecated name filelog)
 */}}
 {{- define "should-mount-logs-for-otel-agent-gateway" -}}
 {{- $return := false }}
 {{- $config := .Values.otelAgentGateway.config | default "" | fromYaml }}
 {{- range $key, $val := $config.receivers }}
-  {{- if hasPrefix "filelog" $key }}
+  {{- if or (hasPrefix "file_log" $key) (hasPrefix "filelog" $key) }}
     {{- $return = true }}
   {{- end }}
 {{- end }}
