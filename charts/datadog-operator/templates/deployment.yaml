@@ -186,6 +186,22 @@ spec:
           {{- if .Values.secretBackend.refreshInterval }}
             - "-secretRefreshInterval={{ .Values.secretBackend.refreshInterval }}"
           {{- end }}
+          {{- if (semverCompare ">=1.32.0-0" $version) }}
+          {{- if .Values.secretBackend.type }}
+            - {{ printf "-secretBackendType=%s" .Values.secretBackend.type | quote }}
+          {{- end }}
+          {{- if .Values.secretBackend.config }}
+            - {{ printf "-secretBackendConfig=%s" (toJson .Values.secretBackend.config) | quote }}
+          {{- end }}
+          {{- end }}
+          {{- if (semverCompare ">=1.34.0-0" $version) }}
+          {{- if .Values.secretBackend.allowedNamespaces }}
+            - {{ printf "-secretAllowedNamespaces=%s" (join "," .Values.secretBackend.allowedNamespaces) | quote }}
+          {{- end }}
+          {{- if (.Values.secretBackend.resourceReferences).enabled }}
+            - "-resourceSecretReferencesEnabled=true"
+          {{- end }}
+          {{- end }}
           {{- if and .Values.maximumGoroutines (semverCompare ">=1.0.0-rc.13" $version) }}
             - "-maximumGoroutines={{ .Values.maximumGoroutines }}"
           {{- end }}
