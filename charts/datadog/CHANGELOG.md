@@ -1,8 +1,6 @@
 # Datadog changelog
 
-## 3.281.4
 
-* Honor `agents.image.doNotCheckTag` when rendering a standalone DDOT Collector with a custom Agent tag.
 
 ## 3.281.3
 

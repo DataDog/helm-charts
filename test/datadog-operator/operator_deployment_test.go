@@ -192,6 +192,103 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
+			name: "statePolling enabled by default renders DD_STATE_POLLING_ENABLED true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides:   map[string]string{},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"true"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling disabled renders DD_STATE_POLLING_ENABLED false",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"statePolling.enabled": "false",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"false"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling enabled as a string renders the boolean value",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				OverridesJson: map[string]string{
+					"statePolling.enabled": `"false"`,
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"false"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling enabled null renders DD_STATE_POLLING_ENABLED true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				OverridesJson: map[string]string{
+					"statePolling.enabled": "null",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"true"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling key missing (reuse-values upgrade) renders DD_STATE_POLLING_ENABLED true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				OverridesJson: map[string]string{
+					"statePolling": "null",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"true"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling env override is not duplicated",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"env[0].name":  "DD_STATE_POLLING_ENABLED",
+					"env[0].value": "false",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"false"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling is not rendered before Operator 1.33.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.32.0",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", nil),
+			skipTest:   SkipTest,
+		},
+		{
 			name: "Rendering all does not fail",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
@@ -474,6 +571,19 @@ func Test_operator_chart_defaultDataPlaneEnabled_invalid(t *testing.T) {
 	assert.ErrorContains(t, err, `defaultDataPlaneEnabled.linux must be true or false; got "yes"`)
 }
 
+func Test_operator_chart_statePolling_invalid(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"statePolling.enabled": "no",
+		},
+	})
+	assert.ErrorContains(t, err, `statePolling.enabled must be true or false; got "no"`)
+}
+
 func verifyDeployment(t *testing.T, manifest string) {
 	var deployment appsv1.Deployment
 	common.Unmarshal(t, manifest, &deployment)
@@ -549,6 +659,21 @@ func verifyDefaultDataPlaneLinuxEnabled(expected string) func(t *testing.T, mani
 			}
 		}
 		assert.Equal(t, []string{expected}, values)
+	}
+}
+
+func verifyEnvValues(name string, expected []string) func(t *testing.T, manifest string) {
+	return func(t *testing.T, manifest string) {
+		var deployment appsv1.Deployment
+		common.Unmarshal(t, manifest, &deployment)
+		operatorContainer := deployment.Spec.Template.Spec.Containers[0]
+		var values []string
+		for _, env := range operatorContainer.Env {
+			if env.Name == name {
+				values = append(values, env.Value)
+			}
+		}
+		assert.Equal(t, expected, values)
 	}
 }
 

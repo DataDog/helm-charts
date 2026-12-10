@@ -910,14 +910,13 @@ datadog:
       # datadog.otlp.logs.enabled -- Enable logs support in the OTLP ingest endpoint
       enabled: false
 
-  ## Host Profiler related configuration for the host-profiler in Agent Daemonset. Note this is experimental and subject to change
+  ## Host Profiler related configuration for the host-profiler in Agent Daemonset.
+  ## The host-profiler container uses the `<registry>/ddot-ebpf` image, with the tag taken from `agents.image.tag` (requires 7.86.0+).
   hostProfiler:
-    # datadog.hostProfiler.enabled -- Enable the Host Profiler. This feature is experimental and subject to change.
+    # datadog.hostProfiler.enabled -- Enable the Host Profiler. Requires Agent 7.86.0+ and is not supported with `useFIPSAgent`.
     enabled: false
     # datadog.hostProfiler.runAsRoot -- Run the Host Profiler container as root. When false, it runs as the dd-agent user (UID/GID 100).
     runAsRoot: true
-    # datadog.hostProfiler.image -- Image the Host Profiler. This parameter is experimental and will be removed once official image is available.
-    image: ""
     # datadog.hostProfiler.imagePullPolicy -- Pull policy for the Host Profiler image. Defaults to agents.image.pullPolicy when unset.
     imagePullPolicy: ""
     # datadog.hostProfiler.seccomp -- Seccomp profile configuration for the Host Profiler
@@ -971,7 +970,7 @@ datadog:
 
     ## Provide OTel Collector RBAC configuration
     rbac:
-      # datadog.otelCollector.rbac.create -- If true, check OTel Collector config for k8sattributes processor
+      # datadog.otelCollector.rbac.create -- If true, check OTel Collector config for k8s_attributes processor (or its deprecated name k8sattributes)
       # and create required ClusterRole to access Kubernetes API
       create: true
       # datadog.otelCollector.rbac.rules -- A set of additional RBAC rules to apply to OTel Collector's ClusterRole
@@ -1436,17 +1435,15 @@ datadog:
       ## ref: https://docs.datadoghq.com/agent/guide/autodiscovery-management/?tab=containerizedagent#include-containers
       containerInclude:
 
-      # datadog.sbom.containerImage.analyzers -- List of analyzers to use for container image SBOM generation
-      analyzers:
-        - "os"
+      # datadog.sbom.containerImage.analyzers -- List of analyzers to use for container image SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
+      analyzers: []
 
     host:
       # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems
       enabled: false
 
-      # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation
-      analyzers:
-        - "os"
+      # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
+      analyzers: []
 
     enrichment:
       usage:
@@ -3739,7 +3736,7 @@ otelAgentGateway:
 
   ## Provide OTel Collector RBAC configuration in Gateway
   rbac:
-    # otelAgentGateway.rbac.create -- If true, check OTel Collector config for k8sattributes processor
+    # otelAgentGateway.rbac.create -- If true, check OTel Collector config for k8s_attributes processor (or its deprecated name k8sattributes)
     # and create required ClusterRole to access Kubernetes API (applies to both `Deployment` and `StatefulSet`)
     create: true
 
