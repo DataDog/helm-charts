@@ -1436,17 +1436,15 @@ datadog:
       ## ref: https://docs.datadoghq.com/agent/guide/autodiscovery-management/?tab=containerizedagent#include-containers
       containerInclude:
 
-      # datadog.sbom.containerImage.analyzers -- List of analyzers to use for container image SBOM generation
-      analyzers:
-        - "os"
+      # datadog.sbom.containerImage.analyzers -- List of analyzers to use for container image SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
+      analyzers: []
 
     host:
       # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems
       enabled: false
 
-      # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation
-      analyzers:
-        - "os"
+      # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
+      analyzers: []
 
     enrichment:
       usage:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0-dev.3
+
+* Add `statePolling.enabled` to set `DD_STATE_POLLING_ENABLED` on Operator 1.33.0+, which controls live-state polling for DatadogMonitor and DatadogGenericResource resources. When unset, it defaults to `true` and NOTES.txt warns (on Operator 1.30.0+, if the DatadogMonitor or DatadogGenericResource controller is enabled) that the default will change to `false` with Operator 1.34.0.
+
 ## 2.34.0-dev.2
 
 * Update Datadog Operator chart for 1.33.0-rc.2.
