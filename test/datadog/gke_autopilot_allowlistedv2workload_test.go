@@ -56,9 +56,9 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 		},
 		{
 			// The legacy allowlist doesn't permit the otel-agent container, which the chart only renders when
-			// datadog.otelCollector.enabled is set (disabled by default). This case only checks that K8S_NODE_NAME, an
-			// env var, adds no hostPath outside the allowed ones and no hostPort.
-			name: "otel collector with K8S_NODE_NAME keeps allowed hostPaths",
+			// datadog.otelCollector.enabled is set (disabled by default). This case checks that the chart adds no hostPath
+			// outside the allowed ones, no hostPort, and no K8S_NODE_NAME env var on Autopilot.
+			name: "otel collector without K8S_NODE_NAME keeps allowed hostPaths",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",
 				ChartPath:   "../../charts/datadog",
@@ -86,7 +86,7 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 							fmt.Sprintf("container %q has hostPort %d which is not allowed", container.Name, port.HostPort))
 					}
 				}
-				assertOtelAgentK8sNodeNameEnv(t, ds)
+				assertOtelAgentWithoutK8sNodeNameEnv(t, ds)
 			},
 		},
 		{

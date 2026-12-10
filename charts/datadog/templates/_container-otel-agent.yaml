@@ -81,7 +81,8 @@
     {{- $userEnvNames = append $userEnvNames .name }}
     {{- end }}
     {{- $userEnvNames = concat $userEnvNames (keys (.Values.datadog.envDict | default dict)) (keys (.Values.agents.containers.otelAgent.envDict | default dict)) }}
-    {{- if not (has "K8S_NODE_NAME" $userEnvNames) }}
+    {{- /* Not on GKE Autopilot and GDC: the WorkloadAllowlist doesn't permit K8S_NODE_NAME on otel-agent yet. */}}
+    {{- if and (not (has "K8S_NODE_NAME" $userEnvNames)) (not (or .Values.providers.gke.autopilot .Values.providers.gke.gdc)) }}
     # The node name, for the OpenTelemetry Collector components that only watch the objects of their node, such as the
     # k8s_attributes processor (filter.node_from_env_var: K8S_NODE_NAME), as the OpenTelemetry Helm charts provide it.
     - name: K8S_NODE_NAME

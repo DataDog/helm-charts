@@ -205,9 +205,9 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			},
 		},
 		{
-			// OTel Collector: the otel-agent container gets the K8S_NODE_NAME env var, from spec.nodeName, and no new
-			// volume, hostPath, or hostPort.
-			name: "otel collector with K8S_NODE_NAME",
+			// OTel Collector: the WorkloadAllowlist doesn't permit K8S_NODE_NAME on otel-agent (its env[] patterns only
+			// allow DD_*, OTEL_*, and a fixed list of names), so the chart doesn't add it on Autopilot.
+			name: "otel collector without K8S_NODE_NAME",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",
 				ChartPath:   "../../charts/datadog",
@@ -226,7 +226,7 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 				common.Unmarshal(t, manifest, &ds)
 				requireContainerNames(t, ds, "agent", "system-probe", "otel-agent")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
-				assertOtelAgentK8sNodeNameEnv(t, ds)
+				assertOtelAgentWithoutK8sNodeNameEnv(t, ds)
 			},
 		},
 		{
@@ -418,21 +418,14 @@ func verifyAutopilotWorkloadAllowlistConstraints(t *testing.T, manifest string) 
 	}
 }
 
-// assertOtelAgentK8sNodeNameEnv checks that the otel-agent container defines K8S_NODE_NAME once, from spec.nodeName.
-func assertOtelAgentK8sNodeNameEnv(t *testing.T, ds appsv1.DaemonSet) {
+// assertOtelAgentWithoutK8sNodeNameEnv checks that the otel-agent container doesn't get K8S_NODE_NAME, which the GKE
+// Autopilot WorkloadAllowlist doesn't permit on otel-agent.
+func assertOtelAgentWithoutK8sNodeNameEnv(t *testing.T, ds appsv1.DaemonSet) {
 	otelAgentContainer, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
 	if !assert.True(t, ok, "otel-agent container not found") {
 		return
 	}
-	count := 0
 	for _, envVar := range otelAgentContainer.Env {
-		if envVar.Name != "K8S_NODE_NAME" {
-			continue
-		}
-		count++
-		if assert.NotNil(t, envVar.ValueFrom) && assert.NotNil(t, envVar.ValueFrom.FieldRef) {
-			assert.Equal(t, "spec.nodeName", envVar.ValueFrom.FieldRef.FieldPath)
-		}
+		assert.NotEqual(t, "K8S_NODE_NAME", envVar.Name, "otel-agent must not get K8S_NODE_NAME on GKE Autopilot")
 	}
-	assert.Equal(t, 1, count, "K8S_NODE_NAME must be defined once in the otel-agent container")
 }
