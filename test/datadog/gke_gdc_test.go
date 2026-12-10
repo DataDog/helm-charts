@@ -45,6 +45,35 @@ func Test_gdcConfigs(t *testing.T) {
 			assertions: verifyDaemonsetGDCConstraints,
 		},
 		{
+			// GDC only runs the core agent container: enabling the OTel Collector renders no otel-agent container, so
+			// no K8S_NODE_NAME env var.
+			name: "otel collector without K8S_NODE_NAME",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":  "datadog-secret",
+					"datadog.appKeyExistingSecret":  "datadog-secret",
+					"agents.image.doNotCheckTag":    "true",
+					"providers.gke.gdc":             "true",
+					"datadog.otelCollector.enabled": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				for _, container := range ds.Spec.Template.Spec.Containers {
+					assert.NotEqual(t, "otel-agent", container.Name, "GDC must not render the otel-agent container")
+					for _, envVar := range container.Env {
+						assert.NotEqual(t, "K8S_NODE_NAME", envVar.Name, "container %q must not get K8S_NODE_NAME in GDC", container.Name)
+					}
+				}
+			},
+		},
+		{
 			name: "gpu monitoring with vendor amd",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

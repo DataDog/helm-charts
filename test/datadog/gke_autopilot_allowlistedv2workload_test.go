@@ -55,6 +55,41 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 			},
 		},
 		{
+			// The legacy allowlist doesn't permit the otel-agent container, which the chart only renders when
+			// datadog.otelCollector.enabled is set (disabled by default). This case checks that the chart adds no hostPath
+			// outside the allowed ones, no hostPort, and no K8S_NODE_NAME env var on Autopilot.
+			name: "otel collector without K8S_NODE_NAME keeps allowed hostPaths",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":  "datadog-secret",
+					"datadog.appKeyExistingSecret":  "datadog-secret",
+					"providers.gke.autopilot":       "true",
+					"datadog.otelCollector.enabled": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				for _, volume := range ds.Spec.Template.Spec.Volumes {
+					if volume.HostPath != nil {
+						_, allowed := allowlistedV2WorkloadExemptedHostPaths[volume.HostPath.Path]
+						assert.True(t, allowed, fmt.Sprintf("volume %q uses hostPath %q which is not allowed in AllowlistedV2Workload mode", volume.Name, volume.HostPath.Path))
+					}
+				}
+				for _, container := range ds.Spec.Template.Spec.Containers {
+					for _, port := range container.Ports {
+						assert.Equal(t, int32(0), port.HostPort,
+							fmt.Sprintf("container %q has hostPort %d which is not allowed", container.Name, port.HostPort))
+					}
+				}
+				assertOtelAgentWithoutK8sNodeNameEnv(t, ds)
+			},
+		},
+		{
 			name: "gpu monitoring with vendor amd",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

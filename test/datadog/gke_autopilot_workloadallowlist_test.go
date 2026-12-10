@@ -205,6 +205,31 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			},
 		},
 		{
+			// OTel Collector: the WorkloadAllowlist doesn't permit K8S_NODE_NAME on otel-agent (its env[] patterns only
+			// allow DD_*, OTEL_*, and a fixed list of names), so the chart doesn't add it on Autopilot.
+			name: "otel collector without K8S_NODE_NAME",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.otelCollector.enabled":     "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				requireContainerNames(t, ds, "agent", "system-probe", "otel-agent")
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assertOtelAgentWithoutK8sNodeNameEnv(t, ds)
+			},
+		},
+		{
 			// Packet capture requested without the runner: nothing is added for it.
 			name: "packet capture without private action runner",
 			command: common.HelmCommand{
@@ -390,5 +415,17 @@ func verifyAutopilotWorkloadAllowlistConstraints(t *testing.T, manifest string) 
 			assert.True(t, common.Contains(vm.Name, volumeNames),
 				fmt.Sprintf("init container %q has volumeMount %q with no matching volume", initContainer.Name, vm.Name))
 		}
+	}
+}
+
+// assertOtelAgentWithoutK8sNodeNameEnv checks that the otel-agent container doesn't get K8S_NODE_NAME, which the GKE
+// Autopilot WorkloadAllowlist doesn't permit on otel-agent.
+func assertOtelAgentWithoutK8sNodeNameEnv(t *testing.T, ds appsv1.DaemonSet) {
+	otelAgentContainer, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+	if !assert.True(t, ok, "otel-agent container not found") {
+		return
+	}
+	for _, envVar := range otelAgentContainer.Env {
+		assert.NotEqual(t, "K8S_NODE_NAME", envVar.Name, "otel-agent must not get K8S_NODE_NAME on GKE Autopilot")
 	}
 }
