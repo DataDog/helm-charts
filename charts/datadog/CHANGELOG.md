@@ -1,8 +1,12 @@
 # Datadog changelog
 
+## 3.283.0
+
+* Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.
+
 ## 3.282.0
 
-* Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`.
+* Leave the SBOM analyzers to the Agent by default: `datadog.sbom.host.analyzers` and `datadog.sbom.containerImage.analyzers` now default to `[]`, in place of `["os"]`, and the chart sets `DD_SBOM_HOST_ANALYZERS` and `DD_SBOM_CONTAINER_IMAGE_ANALYZERS` only from analyzers set in the values. Released Agents default to `["os"]`, so their scans stay the same, except where the analyzers come from `datadog.env`, `datadog.envDict`, `datadog.envFrom`, `agents.containers.agent.envFrom` or `agents.customAgentConfig`: the old default overrode those, and they now take effect. A release that sets either variable through `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` loses it on the first `helm upgrade` to this version: Helm's client-side upgrade (Helm 3, and Helm 4 on a release Helm 3 installed) patches away every entry of a name the chart stops listing. The next `helm upgrade`, or this one with `--force`, restores it. To pin OS packages alone, set the analyzers to `["os"]`.
 
 ## 3.281.3
 

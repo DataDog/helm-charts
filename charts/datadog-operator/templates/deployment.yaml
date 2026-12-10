@@ -143,6 +143,10 @@ spec:
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
               value: {{ $defaultDataPlaneLinuxEnabled | quote }}
             {{- end }}
+            {{- if and (semverCompare ">=1.33.0-0" $version) (ne (include "env-sets-state-polling" .) "true") }}
+            - name: DD_STATE_POLLING_ENABLED
+              value: {{ include "state-polling-enabled" . | quote }}
+            {{- end }}
             {{- if and (semverCompare ">=1.28.0-0" $version) .Values.untaintController.enabled }}
             {{- if .Values.untaintController.timeout }}
             - name: DD_UNTAINT_CONTROLLER_TIMEOUT
