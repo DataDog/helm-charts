@@ -4,6 +4,14 @@
 
 * [Host Profiler] Mark the Host Profiler as Limited Availability (LA). The `host-profiler` container and its seccomp setup init container now use the official `<registry>/ddot-ebpf` image, with the tag taken from `agents.image.tag` (like the standalone `ddot-collector` image), instead of `datadog/ddot-ebpf-dev:nightly-latest`. Requires Agent 7.86.0+ unless `agents.image.doNotCheckTag` is set, and fails to render with `useFIPSAgent` since ddot-ebpf has no FIPS variant. The experimental `datadog.hostProfiler.image` option is removed and has no effect; use `registry` to pull from a mirror.
 
+## 3.281.3
+
+* Mount the container and pod log volumes in the DaemonSet `otel-agent` container when `datadog.otelCollector.logs.enabled` is true and the OTel Collector config uses the File Log Receiver under its new name, `file_log` (or `file_log/<name>`). Previously only the deprecated `filelog` name was detected, so the receiver couldn't read `/var/log/pods` and `/var/log/containers`. The deprecated name is still supported.
+
+## 3.281.2
+
+* Use the `otlp_http` exporter name instead of its deprecated alias `otlphttp` in the default DaemonSet OTel config generated when `otelAgentGateway.enabled` is true and `datadog.otelCollector.config` is empty, for Agent 7.76.0+ (OTel Collector v0.144.0+) and when `agents.image.doNotCheckTag` is true. Older Agent images keep `otlphttp`, which their Collector requires.
+
 ## 3.281.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.1.
