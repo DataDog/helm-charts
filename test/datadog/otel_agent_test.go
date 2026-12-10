@@ -477,6 +477,27 @@ func Test_ddotCollectorImage(t *testing.T) {
 			errorMessage: "datadog.otelCollector.useStandaloneImage is only supported for agent versions 7.67.0+",
 		},
 		{
+			name: "Standalone collector preserves a custom agent tag when tag checks are disabled",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.doNotCheckTag":               "true",
+					"agents.image.tag":                         "custom-team-tag",
+				},
+			},
+			assertion: func(t *testing.T, manifest string) {
+				verifyAgentImage(t, manifest, "registry.datadoghq.com/agent:custom-team-tag")
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/ddot-collector:custom-team-tag")
+			},
+		},
+		{
 			name: "useStandaloneImage true with tagSuffix full should still use the standalone image without the tagSuffix",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",
