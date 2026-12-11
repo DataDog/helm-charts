@@ -124,7 +124,7 @@ func Test_networkPathCollectorFilters(t *testing.T) {
 	filtersJSON, err := json.Marshal(filters)
 	require.NoError(t, err)
 
-	t.Run("configured filters are added to each possible runtime container", func(t *testing.T) {
+	t.Run("configured filters reach the direct-send runtime containers", func(t *testing.T) {
 		manifest, err := common.RenderChart(t, common.HelmCommand{
 			ReleaseName: "datadog",
 			ChartPath:   "../../charts/datadog",
@@ -136,7 +136,9 @@ func Test_networkPathCollectorFilters(t *testing.T) {
 		var daemonSet appsv1.DaemonSet
 		common.Unmarshal(t, manifest, &daemonSet)
 
-		for _, containerName := range []string{"agent", "process-agent", "system-probe"} {
+		_, hasProcessAgent := getContainer(t, daemonSet.Spec.Template.Spec.Containers, "process-agent")
+		require.False(t, hasProcessAgent)
+		for _, containerName := range []string{"agent", "system-probe"} {
 			container, found := getContainer(t, daemonSet.Spec.Template.Spec.Containers, containerName)
 			require.True(t, found, "expected %s container", containerName)
 			assertNetworkPathFilters(t, container, filters)
@@ -146,6 +148,23 @@ func Test_networkPathCollectorFilters(t *testing.T) {
 		require.True(t, found, "expected system-probe container")
 		connectionsMonitoring := getNetworkPathEnv(t, systemProbe, ddNetworkPathConnectionsMonitoringEnabled)
 		assert.Equal(t, "true", connectionsMonitoring.Value)
+	})
+
+	t.Run("configured filters reach the legacy network process agent", func(t *testing.T) {
+		manifest, err := common.RenderChart(t, common.HelmCommand{
+			ReleaseName: "datadog",
+			ChartPath:   "../../charts/datadog",
+			ShowOnly:    []string{"templates/daemonset.yaml"},
+			Values:      []string{"values/network-path-filters-values.yaml"},
+			Overrides:   map[string]string{"datadog.networkMonitoring.directSend": "false"},
+		})
+		require.NoError(t, err)
+
+		var daemonSet appsv1.DaemonSet
+		common.Unmarshal(t, manifest, &daemonSet)
+		processAgent, found := getContainer(t, daemonSet.Spec.Template.Spec.Containers, "process-agent")
+		require.True(t, found, "expected process-agent container")
+		assertNetworkPathFilters(t, processAgent, filters)
 	})
 
 	t.Run("configured filters are added to Agent containers on Windows", func(t *testing.T) {
@@ -254,7 +273,7 @@ func Test_networkPathCollectorFilters(t *testing.T) {
 
 		var daemonSet appsv1.DaemonSet
 		common.Unmarshal(t, manifest, &daemonSet)
-		requireContainerNames(t, daemonSet, "agent", "process-agent", "system-probe")
+		requireContainerNames(t, daemonSet, "agent", "system-probe")
 		for _, container := range daemonSet.Spec.Template.Spec.Containers {
 			assertNetworkPathFilters(t, container, filters)
 		}

@@ -125,7 +125,9 @@ false
 {{- end -}}
 
 {{- define "cnm-use-direct-send" -}}
-{{- if not .Values.agents.image.doNotCheckTag -}}
+{{- if eq .Values.datadog.networkMonitoring.directSend false -}}
+false
+{{- else if not .Values.agents.image.doNotCheckTag -}}
 {{- if semverCompare ">=7.81.0-0" (include "get-agent-version" .) -}}
 true
 {{- else -}}
@@ -2100,10 +2102,11 @@ Create RBACs for custom resources
   Returns true if the process-agent container should be created.
 */}}
 {{- define "should-enable-process-agent" -}}
+  {{- $networkMonitoring := or .Values.datadog.networkMonitoring.enabled .Values.datadog.serviceMonitoring.enabled -}}
+  {{- $directSend := and $networkMonitoring (eq (include "should-enable-system-probe" .) "true") (eq (include "cnm-use-direct-send" .) "true") -}}
   {{- if .Values.providers.gke.gdc -}}
     false
-  {{- end -}}
-  {{- if or .Values.datadog.networkMonitoring.enabled .Values.datadog.serviceMonitoring.enabled -}}
+  {{- else if and $networkMonitoring (not $directSend) -}}
     true
   {{- else if and (not .Values.agents.image.doNotCheckTag) (eq (include "should-enable-k8s-resource-monitoring" .) "true") (semverCompare "<=7.51.0-0" (include "get-agent-version" .)) -}}
     true
