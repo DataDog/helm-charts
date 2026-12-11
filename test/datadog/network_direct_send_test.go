@@ -15,12 +15,24 @@ func TestNetworkDirectSend(t *testing.T) {
 		for _, tc := range []struct {
 			name       string
 			tag        string
-			optOut     bool
+			overrides  map[string]string
 			directSend bool
 		}{
 			{name: "supported", tag: "7.81.0", directSend: true},
 			{name: "older-agent", tag: "7.80.3"},
-			{name: "opt-out", tag: "7.81.0", optOut: true},
+			{name: "opt-out", tag: "7.81.0", overrides: map[string]string{"datadog.networkMonitoring.directSend": "false"}},
+			{
+				// The USM case reproduces the settings from helm-charts issue #3152.
+				name: "explicit-direct-send-with-live-processes",
+				tag:  "7.86.1",
+				overrides: map[string]string{
+					"targetSystem":                           "linux",
+					"datadog.networkMonitoring.directSend":   "true",
+					"datadog.processAgent.enabled":           "true",
+					"datadog.processAgent.processCollection": "true",
+				},
+				directSend: true,
+			},
 		} {
 			t.Run(feature+"/"+tc.name, func(t *testing.T) {
 				cmd := common.HelmCommand{
@@ -32,8 +44,8 @@ func TestNetworkDirectSend(t *testing.T) {
 						"datadog." + feature + ".enabled": "true",
 					},
 				}
-				if tc.optOut {
-					cmd.Overrides["datadog.networkMonitoring.directSend"] = "false"
+				for key, value := range tc.overrides {
+					cmd.Overrides[key] = value
 				}
 
 				cmd.ShowOnly = []string{"templates/daemonset.yaml"}
@@ -54,6 +66,9 @@ func TestNetworkDirectSend(t *testing.T) {
 				require.Equal(t, tc.directSend, hasEnvVar(systemProbe.Env, refreshInterval))
 				if feature == "networkMonitoring" {
 					require.Equal(t, "true", getEnvVarMap(core.Env)[DDNetworkMonitoringEnabled])
+				}
+				if tc.overrides["datadog.processAgent.processCollection"] == "true" {
+					require.Equal(t, "true", getEnvVarMap(core.Env)[DDProcessCollectionEnabled])
 				}
 
 				cmd.ShowOnly = []string{"templates/system-probe-configmap.yaml"}
