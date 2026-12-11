@@ -918,7 +918,7 @@ Return a remote otel-agent based on `.Values` (passed as .)
       {{/*
       In the normal case, we should use the standalone image for Agent 7.67.0+ or error out
       */}}
-      {{- if semverCompare "<7.67.0" (include "get-agent-version" .) -}}
+      {{- if and (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.67.0" (include "get-agent-version" .)) -}}
         {{- fail "datadog.otelCollector.useStandaloneImage is only supported for agent versions 7.67.0+. Please bump the agent version to 7.67.0+ or set datadog.otelCollector.useStandaloneImage to false and set agents.image.tagSuffix to `-full`" -}}
       {{- end -}}
       {{/*
