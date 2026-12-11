@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.27.0
+
+* Official image `2.27.0`
+
 ## 2.26.2
 
 * Official image `2.26.2`

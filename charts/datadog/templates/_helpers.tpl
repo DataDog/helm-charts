@@ -611,13 +611,13 @@ Return env var settings for Core Agent when Data Plane feature is enabled
 {{- end -}}
 
 {{/*
-Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole
+Return true if k8s_attributes (or deprecated k8sattributes) processor RBAC rules should be added to the OTel Agent ClusterRole
 */}}
 {{- define "should-add-otel-agent-k8sattributes-rules" -}}
 {{- $return := false }}
 {{- $config := .Values.datadog.otelCollector.config | default "" | fromYaml }}
 {{- range $key, $val := $config.processors }}
-  {{- if hasPrefix "k8sattributes" $key }}
+  {{- if or (hasPrefix "k8s_attributes" $key) (hasPrefix "k8sattributes" $key) }}
     {{- if or (empty $val) (empty $val.passthrough) }}
       {{- $return = true }}
     {{- end }}
@@ -628,13 +628,13 @@ Return true if k8sattributes RBAC rules should be added to the OTel Agent Cluste
 
 
 {{/*
-Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole in Gateway
+Return true if k8s_attributes (or deprecated k8sattributes) processor RBAC rules should be added to the OTel Agent ClusterRole in Gateway
 */}}
 {{- define "should-add-otel-agent-gateway-k8sattributes-rules" -}}
 {{- $return := false }}
 {{- $config := .Values.otelAgentGateway.config | default "" | fromYaml }}
 {{- range $key, $val := $config.processors }}
-  {{- if hasPrefix "k8sattributes" $key }}
+  {{- if or (hasPrefix "k8s_attributes" $key) (hasPrefix "k8sattributes" $key) }}
     {{- if or (empty $val) (empty $val.passthrough) }}
       {{- $return = true }}
     {{- end }}
@@ -941,14 +941,20 @@ Return a remote otel-agent based on `.Values` (passed as .)
 {{- end -}}
 
 {{/*
-Return the ddot-ebpf image path (only available in Docker Hub)
+Return the host profiler (ddot-ebpf) image path. Like the standalone ddot-collector image, only the
+tag is taken from `agents.image`: the image is resolved as `<registry>/ddot-ebpf:<agents.image.tag>`.
+The `-jmx` and `-full` suffixes are dropped since ddot-ebpf has no such variants.
 */}}
 {{- define "ddot-ebpf-image" -}}
-{{- if .Values.datadog.hostProfiler.image -}}
-{{ .Values.datadog.hostProfiler.image }}
-{{- else -}}
-datadog/ddot-ebpf-dev:nightly-latest
+{{- if eq (include "use-fips-images" .Values) "true" -}}
+{{- fail "The Host Profiler (ddot-ebpf) image has no FIPS variant. Set datadog.hostProfiler.enabled to false or useFIPSAgent to false." -}}
 {{- end -}}
+{{- $tag := .Values.agents.image.tag | toString | trimSuffix "-jmx" | trimSuffix "-full" -}}
+{{/* Floating tags (e.g. `latest`, `7`) resolve to the chart fallback version in `get-agent-version`, so skip the version guard for them. */}}
+{{- if and (not .Values.agents.image.doNotCheckTag) (contains "." $tag) (semverCompare "<7.86.0-0" (include "get-agent-version" .)) -}}
+{{- fail "The Host Profiler (ddot-ebpf) image is only available from 7.86.0. Upgrade agents.image.tag to 7.86.0+ or set agents.image.doNotCheckTag to true." -}}
+{{- end -}}
+{{ include "image-path" (dict "root" .Values "image" (dict "name" "ddot-ebpf" "tag" $tag)) }}
 {{- end -}}
 
 {{/*
@@ -2006,6 +2012,23 @@ Create RBACs for custom resources
     true
   {{- else -}}
     false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the Agent needs DD_SBOM_CONTAINER_IMAGE_USE_MOUNT to scan the
+  images of the containerd snapshotter. Agent 7.87.0 and later scan container
+  images in place by default. Custom images (agents.image.doNotCheckTag) count
+  as older: they get the variable, which Agent 7.87.0 and later ignore with a
+  warning, where the other guess would stop the mount scan of an older Agent.
+*/}}
+{{- define "should-set-sbom-container-image-use-mount" -}}
+  {{- if .Values.agents.image.doNotCheckTag -}}
+    true
+  {{- else if semverCompare ">=7.87.0-0" (include "get-agent-version" .) -}}
+    false
+  {{- else -}}
+    true
   {{- end -}}
 {{- end -}}
 
