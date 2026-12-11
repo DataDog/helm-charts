@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0-dev.4
+
+* Add `secretBackend.type` and `secretBackend.config` to configure the Operator's embedded secret-generic-connector on Operator 1.32.0+, and `secretBackend.allowedNamespaces` and `secretBackend.resourceReferences.enabled` to configure secret references in resources on Operator 1.34.0+.
+
 ## 2.34.0-dev.3
 
 * Add `statePolling.enabled` to set `DD_STATE_POLLING_ENABLED` on Operator 1.33.0+, which controls live-state polling for DatadogMonitor and DatadogGenericResource resources. When unset, it defaults to `true` and NOTES.txt warns (on Operator 1.30.0+, if the DatadogMonitor or DatadogGenericResource controller is enabled) that the default will change to `false` with Operator 1.34.0.

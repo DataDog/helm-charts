@@ -86,6 +86,15 @@ secretBackend:
   arguments: ""
   # secretBackend.refreshInterval -- Specifies the secret backend refresh interval in seconds.
   refreshInterval:  # 0s
+  # secretBackend.type -- Secret backend type for the embedded secret-generic-connector, for example `k8s.secrets`. `secretBackend.command` takes precedence when both are set. Requires v1.32.0+
+  type: ""
+  # secretBackend.config -- Configuration for the `secretBackend.type` backend, passed to the Operator as JSON. Requires v1.32.0+
+  config: {}
+  # secretBackend.allowedNamespaces -- Namespaces whose Kubernetes Secrets any resource can reference, in addition to its own namespace. Requires `secretBackend.type: k8s.secrets` without `secretBackend.command`, and v1.34.0+
+  allowedNamespaces: []
+  resourceReferences:
+    # secretBackend.resourceReferences.enabled -- Enables `ENC[]` secret references in resources such as DatadogGenericResource. Requires v1.34.0+
+    enabled: false
 datadogAgent:
   # datadogAgent.enabled -- Enables Datadog Agent controller
   enabled: true

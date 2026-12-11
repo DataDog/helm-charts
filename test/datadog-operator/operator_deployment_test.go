@@ -2,6 +2,7 @@ package datadog_operator
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -286,6 +287,98 @@ func Test_operator_chart(t *testing.T) {
 				},
 			},
 			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend options are not rendered by default",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.34.0",
+				},
+			},
+			assertions: verifySecretBackendArgs(nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend options render on Operator 1.34.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                                "1.34.0",
+					"secretBackend.type":                       "k8s.secrets",
+					"secretBackend.allowedNamespaces[0]":       "shared",
+					"secretBackend.allowedNamespaces[1]":       "team-a",
+					"secretBackend.resourceReferences.enabled": "true",
+				},
+				OverridesJson: map[string]string{
+					"secretBackend.config": `{"timeout":10,"name":"a \"b\""}`,
+				},
+			},
+			assertions: verifySecretBackendArgs([]string{
+				"-secretBackendType=k8s.secrets",
+				`-secretBackendConfig={"name":"a \"b\"","timeout":10}`,
+				"-secretAllowedNamespaces=shared,team-a",
+				"-resourceSecretReferencesEnabled=true",
+			}),
+			skipTest: SkipTest,
+		},
+		{
+			name: "secret reference options are not rendered before Operator 1.34.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                                "1.33.0",
+					"secretBackend.type":                       "k8s.secrets",
+					"secretBackend.allowedNamespaces[0]":       "shared",
+					"secretBackend.resourceReferences.enabled": "true",
+				},
+			},
+			assertions: verifySecretBackendArgs([]string{"-secretBackendType=k8s.secrets"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend type is not rendered before Operator 1.32.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":          "1.31.0",
+					"secretBackend.type": "k8s.secrets",
+				},
+				OverridesJson: map[string]string{
+					"secretBackend.config": `{"timeout":10}`,
+				},
+			},
+			assertions: verifySecretBackendArgs(nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend keys missing (reuse-values upgrade) renders",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.34.0",
+				},
+				OverridesJson: map[string]string{
+					"secretBackend.resourceReferences": "null",
+				},
+			},
+			assertions: verifySecretBackendArgs(nil),
 			skipTest:   SkipTest,
 		},
 		{
@@ -674,6 +767,24 @@ func verifyEnvValues(name string, expected []string) func(t *testing.T, manifest
 			}
 		}
 		assert.Equal(t, expected, values)
+	}
+}
+
+// verifySecretBackendArgs checks the secret-generic-connector and secret reference args, in order.
+func verifySecretBackendArgs(expected []string) func(t *testing.T, manifest string) {
+	prefixes := []string{"-secretBackendType=", "-secretBackendConfig=", "-secretAllowedNamespaces=", "-resourceSecretReferencesEnabled="}
+	return func(t *testing.T, manifest string) {
+		var deployment appsv1.Deployment
+		common.Unmarshal(t, manifest, &deployment)
+		var args []string
+		for _, arg := range deployment.Spec.Template.Spec.Containers[0].Args {
+			for _, prefix := range prefixes {
+				if strings.HasPrefix(arg, prefix) {
+					args = append(args, arg)
+				}
+			}
+		}
+		assert.Equal(t, expected, args)
 	}
 }
 
