@@ -25,6 +25,7 @@ func TestApparmor(t *testing.T) {
 				"datadog.appKeyExistingSecret":        "datadog-secret",
 				"datadog.sbom.containerImage.enabled": "true",
 				"datadog.networkMonitoring.enabled":   "true",
+				"agents.image.tag":                    "7.86.1",
 			},
 			ExtraArgs: []string{"--kube-version=1.29.8"},
 		})
@@ -53,6 +54,7 @@ func TestApparmor(t *testing.T) {
 				"datadog.appKeyExistingSecret":        "datadog-secret",
 				"datadog.sbom.containerImage.enabled": "true",
 				"datadog.networkMonitoring.enabled":   "true",
+				"agents.image.tag":                    "7.86.1",
 			},
 			ExtraArgs: []string{"--kube-version=1.30.4"},
 		})
@@ -120,6 +122,7 @@ func TestApparmor(t *testing.T) {
 				"datadog.sbom.containerImage.enabled":                   "true",
 				"datadog.sbom.containerImage.uncompressedLayersSupport": "true",
 				"providers.gke.cos":                                     "true",
+				"agents.image.tag":                                      "7.86.1",
 			},
 			ExtraArgs: []string{"--kube-version=1.33.4-gke.1172000"},
 		})
@@ -169,6 +172,7 @@ func innerTestApparmorGKE(t *testing.T, kubeVersion string, requiresSysprobeUnco
 	if requiresAgentUnconfined {
 		helmCommand.Overrides["datadog.sbom.containerImage.enabled"] = "true"
 		helmCommand.Overrides["datadog.sbom.containerImage.uncompressedLayersSupport"] = "true"
+		helmCommand.Overrides["agents.image.tag"] = "7.86.1"
 	}
 	manifest, err := common.RenderChart(t, helmCommand)
 	require.NoError(t, err)

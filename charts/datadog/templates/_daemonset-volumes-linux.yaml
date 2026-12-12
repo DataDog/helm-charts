@@ -196,7 +196,7 @@
     path: /
   name: hostroot
 {{- end }}
-{{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport }}
+{{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") (or .Values.datadog.sbom.containerImage.uncompressedLayersSupport .Values.datadog.sbom.containerImage.overlayFSDirectScan) }}
 - hostPath:
     path: /var/lib/containerd
   name: host-containerd-dir

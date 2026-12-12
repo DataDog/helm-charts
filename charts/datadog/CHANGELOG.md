@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.283.2
+
+* Run the Agent container under the default AppArmor profile for Agent 7.87.0 and later, whose in-place scan of container images reads the runtime storage directly. Agents before 7.87.0 and images with `agents.image.doNotCheckTag` keep the unconfined profile, which their mount scan needs. Render the runtime storage volumes and set `DD_SBOM_CONTAINER_IMAGE_OVERLAYFS_DIRECT_SCAN` when `datadog.sbom.containerImage.overlayFSDirectScan` is set without `uncompressedLayersSupport`, which rendered the mounts without their volumes. The `SYS_ADMIN` capability serves the in-place scan from Agent 7.88.0, which uses it to find the directories that a later image layer replaced in containerd images. The 3.283.1 entry said Agent 7.87.0 does.
+
 ## 3.283.1
 
 * Stop setting `DD_SBOM_CONTAINER_IMAGE_USE_MOUNT` on Agent 7.87.0 and later, which scan container images in place by default, from the containerd snapshotter directories that `datadog.sbom.containerImage.uncompressedLayersSupport` mounts read-only. Images with `agents.image.doNotCheckTag` keep the variable, which a 7.87.0 or later Agent ignores with a warning. The Agent container keeps the `SYS_ADMIN` capability, which the in-place scan uses to find the directories that a later image layer replaced.

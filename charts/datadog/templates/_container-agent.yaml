@@ -15,7 +15,7 @@
   {{- else }}
   command: ["agent", "run"]
   {{- end }}
-{{ include "generate-security-context" (dict "securityContext" .Values.agents.containers.agent.securityContext "targetSystem" .Values.targetSystem "seccomp" "" "kubeversion" .Capabilities.KubeVersion.Version "sysAdmin" (and (eq (include "should-enable-sbom-container-image-collection" .) "true") (and .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan))) "apparmor" (and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport "unconfined") "mknod" (and .Values.datadog.gpuMonitoring.enabled (eq (include "gpu-monitoring-vendor" .) "nvidia"))) | indent 2 }}
+{{ include "generate-security-context" (dict "securityContext" .Values.agents.containers.agent.securityContext "targetSystem" .Values.targetSystem "seccomp" "" "kubeversion" .Capabilities.KubeVersion.Version "sysAdmin" (and (eq (include "should-enable-sbom-container-image-collection" .) "true") (and .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan))) "apparmor" (and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport (eq (include "should-set-sbom-container-image-use-mount" .) "true") "unconfined") "mknod" (and .Values.datadog.gpuMonitoring.enabled (eq (include "gpu-monitoring-vendor" .) "nvidia"))) | indent 2 }}
   resources:
 {{- if and (empty .Values.agents.containers.agent.resources) .Values.providers.gke.autopilot -}}
 {{ include "default-agent-container-resources" . | indent 4 }}
@@ -261,14 +261,12 @@
       value: {{ join " " .Values.datadog.sbom.containerImage.analyzers | quote }}
     {{- end }}
     {{- if (eq (include "should-enable-sbom-container-image-collection" .) "true") }}
-    {{- if .Values.datadog.sbom.containerImage.uncompressedLayersSupport }}
     {{- if .Values.datadog.sbom.containerImage.overlayFSDirectScan }}
     - name: DD_SBOM_CONTAINER_IMAGE_OVERLAYFS_DIRECT_SCAN
       value: "true"
-    {{- else if eq (include "should-set-sbom-container-image-use-mount" .) "true" }}
+    {{- else if and .Values.datadog.sbom.containerImage.uncompressedLayersSupport (eq (include "should-set-sbom-container-image-use-mount" .) "true") }}
     - name: DD_SBOM_CONTAINER_IMAGE_USE_MOUNT
       value: "true"
-    {{- end }}
     {{- end }}
     {{- end }}
     {{- if eq (include "should-enable-sbom-host-fs-collection" .) "true" }}
