@@ -1,5 +1,10 @@
 # Datadog changelog
 
+## 3.284.0
+
+* Make Agent Data Plane internal telemetry collection opt-in with the new `datadog.dataPlane.telemetry.enabled` value, which defaults to `false`. Previously, enabling ADP always added an `openmetrics` autodiscovery check on the `agent-data-plane` container. Releases that set `datadog.dataPlane.enabled` and want to keep collecting ADP telemetry need to set `datadog.dataPlane.telemetry.enabled` to `true`.
+* Fix that `openmetrics` check on Agent 7.81.0 and later. ADP 1.2.0, first bundled with Agent 7.81.0, stopped serving internal telemetry on `agents.containers.agentDataPlane.telemetryApiPort` (5102) and serves it on `agents.containers.agentDataPlane.unprivilegedApiPort` (5100) instead, so the check failed with "connection refused" and collected no ADP metrics. On those versions, the check now scrapes the unprivileged API port, and the chart no longer sets `DD_DATA_PLANE_TELEMETRY_ENABLED` and `DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR`, which ADP ignores. Older Agents keep the dedicated telemetry port when telemetry is enabled.
+
 ## 3.283.2
 
 * Apply `agents.containers.agentDataPlane.securityContext` to the `agent-data-plane` container again. It stopped being rendered in 3.163.0, so the container ran without the documented default of `readOnlyRootFilesystem: true`, unlike the other Agent containers, and overrides had no effect.
