@@ -1413,15 +1413,20 @@ datadog:
       # datadog.sbom.containerImage.enabled -- Enable SBOM collection for container images
       enabled: false
 
-      # datadog.sbom.containerImage.uncompressedLayersSupport -- Use container runtime snapshotter
-      # This should be set to true when using EKS, GKE or if containerd is configured to
-      # discard uncompressed layers.
-      # This feature will cause the SYS_ADMIN capability to be added to the Agent container.
-      # Setting this to false could cause a high error rate when generating SBOMs due to missing uncompressed layer.
+      # datadog.sbom.containerImage.uncompressedLayersSupport -- Mount the container runtime storage in the Agent container and grant it the SYS_ADMIN capability
+      # Agents before 7.87.0 need both to scan the containerd images whose compressed layers
+      # the runtime discards, as on EKS and GKE. Later Agents scan the storage in place, and from
+      # Agent 7.88.0 they use SYS_ADMIN to find the directories that a later image layer replaced
+      # in containerd images. Setting this to false makes the Agent export each image, which fails
+      # where the runtime discards compressed layers.
       # See https://docs.datadoghq.com/security/cloud_security_management/troubleshooting/vulnerabilities/#uncompressed-container-image-layers
       uncompressedLayersSupport: true
 
-      # datadog.sbom.containerImage.overlayFSDirectScan -- Use experimental overlayFS direct scan
+      # datadog.sbom.containerImage.overlayFSDirectScan -- Scan container images in place and drop the SYS_ADMIN capability
+      # Mounts the container runtime storage and drops the SYS_ADMIN capability that
+      # uncompressedLayersSupport grants. Agents 7.87.0 and later scan in place by default, so for
+      # them this drops SYS_ADMIN alone, and their SBOMs of containerd images can then list packages
+      # from directories that a later image layer replaced.
       overlayFSDirectScan: false
 
       # datadog.sbom.containerImage.containerExclude -- Exclude containers from SBOM generation, as a space-separated list
