@@ -22,7 +22,7 @@ func TestSBOMContainerImageUseMount(t *testing.T) {
 		useMount      bool
 	}{
 		{name: "7.86", tag: "7.86.0", useMount: true},
-		{name: "floating tag", tag: "7", useMount: true},
+		{name: "floating tag", tag: "7", useMount: !defaultAgentVersionMeetsConstraint(t, ">= 7.87.0-0")},
 		{name: "7.87 release candidate", tag: "7.87.0-rc.1"},
 		{name: "7.87", tag: "7.87.0"},
 		{name: "custom image", tag: "custom", doNotCheckTag: true, useMount: true},
