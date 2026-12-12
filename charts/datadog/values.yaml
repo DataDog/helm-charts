@@ -1661,12 +1661,8 @@ datadog:
     enabled: true
 
   dataPlane:
-    # datadog.dataPlane.enabled -- Whether or not the data plane is enabled
-    #
-    # Requires version 7.74 or later of the Datadog Agent.
-    #
-    # The data plane feature is currently in preview. Please reach out to your Datadog representative for more information.
-    enabled: false
+    # datadog.dataPlane.enabled -- (bool) Enable Agent Data Plane. If omitted, the chart enables it by default on Linux when the node Agent version resolved by the chart is 7.84.0 or later, except when `agents.image.doNotCheckTag` is set, `datadog.dataPlane.dogstatsd.enabled` is false, or on GKE Autopilot clusters without WorkloadAllowlist support. Set to `false` to opt out. An explicit `true` requires Agent 7.74 or later.
+    enabled:  # true on Linux with Agent 7.84+
 
     dogstatsd:
       # datadog.dataPlane.dogstatsd.enabled -- Whether or not DogStatsD is enabled in the data plane

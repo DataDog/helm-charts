@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.285.0
+
+* Enable Agent Data Plane by default on Linux for Agent 7.84.0 and later, matching the Datadog Operator's Linux Agent Data Plane default. `datadog.dataPlane.enabled` now defaults to unset: when omitted, the chart adds the `agent-data-plane` container to the Agent DaemonSet, which takes over DogStatsD from the core Agent. The default stays off for Windows, for Agent versions before 7.84.0, when `agents.image.doNotCheckTag` is set, when `datadog.dataPlane.dogstatsd.enabled` is false, on GKE GDC, and on GKE Autopilot clusters without WorkloadAllowlist support. Set `datadog.dataPlane.enabled` to `false` to opt out; an explicit `true` or `false` always takes precedence. ADP internal telemetry is still collected only when `datadog.dataPlane.telemetry.enabled` is set. Like the other Agent containers, `agent-data-plane` has no default resource requests or limits outside GKE Autopilot. If the Agent's namespace has a ResourceQuota on compute resources and no LimitRange that provides defaults, set `agents.containers.agentDataPlane.resources`, or set `datadog.dataPlane.enabled` to `false`, before upgrading: otherwise the quota rejects the new Agent pods and nodes are left without an Agent as the DaemonSet rolls out.
+
 ## 3.284.0
 
 * Make Agent Data Plane internal telemetry collection opt-in with the new `datadog.dataPlane.telemetry.enabled` value, which defaults to `false`. Previously, enabling ADP always added an `openmetrics` autodiscovery check on the `agent-data-plane` container. Releases that set `datadog.dataPlane.enabled` and want to keep collecting ADP telemetry need to set `datadog.dataPlane.telemetry.enabled` to `true`.

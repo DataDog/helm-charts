@@ -85,7 +85,7 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			assertions: func(t *testing.T, manifest string) {
 				var ds appsv1.DaemonSet
 				common.Unmarshal(t, manifest, &ds)
-				requireContainerNames(t, ds, "agent", "system-probe")
+				requireContainerNames(t, ds, "agent", "system-probe", "agent-data-plane")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
 				assert.Empty(t, agentDiscoveryEnvValues(t, ds), "expected DD_DISCOVERY_ENABLED to be unset when discovery is enabled")
 			},
@@ -131,7 +131,7 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			assertions: func(t *testing.T, manifest string) {
 				var ds appsv1.DaemonSet
 				common.Unmarshal(t, manifest, &ds)
-				requireContainerNames(t, ds, "agent")
+				requireContainerNames(t, ds, "agent", "agent-data-plane")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
 				assert.Equal(t, []string{"false"}, agentDiscoveryEnvValues(t, ds))
 			},
@@ -200,7 +200,7 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			assertions: func(t *testing.T, manifest string) {
 				var ds appsv1.DaemonSet
 				common.Unmarshal(t, manifest, &ds)
-				requireContainerNames(t, ds, "agent", "process-agent", "system-probe")
+				requireContainerNames(t, ds, "agent", "process-agent", "system-probe", "agent-data-plane")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
 			},
 		},

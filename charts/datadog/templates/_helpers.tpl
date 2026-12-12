@@ -574,13 +574,40 @@ host-profiler-{{ include "ddot-ebpf-image" . | sha256sum | trunc 8 }}{{- if .Val
 {{- end -}}
 
 {{/*
+Return true if the Data Plane feature is enabled, resolving the default when datadog.dataPlane.enabled is omitted.
+
+An explicit true/false always wins. When omitted, the Data Plane is enabled by default on Linux for Agent 7.84.0
+or later, mirroring the Datadog Operator's Linux Agent Data Plane default. The default stays off when the Agent
+version can't be determined (`agents.image.doNotCheckTag` or a non-semver tag), when no data pipeline is enabled,
+and on GKE Autopilot clusters without WorkloadAllowlist support.
+*/}}
+{{- define "data-plane-enabled" -}}
+{{- if not (eq .Values.datadog.dataPlane.enabled nil) -}}
+{{- if .Values.datadog.dataPlane.enabled -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- else if and (eq .Values.targetSystem "linux") (not .Values.agents.image.doNotCheckTag) .Values.datadog.dataPlane.dogstatsd.enabled (not (and .Values.providers.gke.autopilot (eq (include "gke-autopilot-workloadallowlists-enabled" .) "false"))) -}}
+{{- $version := include "get-agent-version" . -}}
+{{- if and (regexMatch "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([-.+][0-9A-Za-z.-]+)?$" $version) (semverCompare ">=7.84.0-0" $version) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if Agent Data Plane needs to be deployed
 
 This considers both whether or not the Data Plane feature is enabled and whether or not there's at least one
 data pipeline enabled
 */}}
 {{- define "should-enable-data-plane" -}}
-{{- if and .Values.datadog.dataPlane.enabled  (not .Values.providers.gke.gdc) -}}
+{{- if and (eq (include "data-plane-enabled" .) "true") (not .Values.providers.gke.gdc) -}}
 {{- if and (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.74.0" (include "get-agent-version" .)) -}}
 {{- fail "Agent Data Plane requires Datadog Agent 7.74 or newer." -}}
 {{- end -}}
