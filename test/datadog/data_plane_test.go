@@ -92,6 +92,74 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 			},
 			expectADP: false,
 		},
+		// DogStatsD disabled in the core Agent leaves ADP without a pipeline, so it would exit and crash-loop.
+		{
+			name: "omitted with DD_USE_DOGSTATSD=false in datadog.env disables ADP",
+			overrides: map[string]string{
+				"datadog.env[0].name":  "DD_USE_DOGSTATSD",
+				"datadog.env[0].value": "false",
+			},
+			expectADP: false,
+		},
+		{
+			name:      "omitted with DD_USE_DOGSTATSD=0 in datadog.envDict disables ADP",
+			overrides: map[string]string{"datadog.envDict.DD_USE_DOGSTATSD": "0"},
+			expectADP: false,
+		},
+		{
+			name: "omitted with DD_USE_DOGSTATSD=FALSE in agents.containers.agent.env disables ADP",
+			overrides: map[string]string{
+				"agents.containers.agent.env[0].name":  "DD_USE_DOGSTATSD",
+				"agents.containers.agent.env[0].value": "FALSE",
+			},
+			expectADP: false,
+		},
+		{
+			name:      "omitted with DD_USE_DOGSTATSD=false in agents.containers.agent.envDict disables ADP",
+			overrides: map[string]string{"agents.containers.agent.envDict.DD_USE_DOGSTATSD": "false"},
+			expectADP: false,
+		},
+		{
+			name: "omitted with DD_USE_DOGSTATSD=true in datadog.env enables ADP",
+			overrides: map[string]string{
+				"datadog.env[0].name":  "DD_USE_DOGSTATSD",
+				"datadog.env[0].value": "true",
+			},
+			expectADP: true,
+		},
+		{
+			name: "omitted with agent container env re-enabling DogStatsD enables ADP",
+			overrides: map[string]string{
+				"datadog.env[0].name":                  "DD_USE_DOGSTATSD",
+				"datadog.env[0].value":                 "false",
+				"agents.containers.agent.env[0].name":  "DD_USE_DOGSTATSD",
+				"agents.containers.agent.env[0].value": "true",
+			},
+			expectADP: true,
+		},
+		{
+			name: "omitted with use_dogstatsd false in customAgentConfig disables ADP",
+			overrides: map[string]string{
+				"agents.useConfigMap":                    "true",
+				"agents.customAgentConfig.use_dogstatsd": "false",
+			},
+			expectADP: false,
+		},
+		{
+			name:      "omitted with customAgentConfig ignored without useConfigMap enables ADP",
+			overrides: map[string]string{"agents.customAgentConfig.use_dogstatsd": "false"},
+			expectADP: true,
+		},
+		{
+			name: "omitted with env overriding customAgentConfig enables ADP",
+			overrides: map[string]string{
+				"agents.useConfigMap":                    "true",
+				"agents.customAgentConfig.use_dogstatsd": "false",
+				"datadog.env[0].name":                    "DD_USE_DOGSTATSD",
+				"datadog.env[0].value":                   "true",
+			},
+			expectADP: true,
+		},
 		{
 			name:      "explicit false disables ADP",
 			overrides: map[string]string{"datadog.dataPlane.enabled": "false"},
