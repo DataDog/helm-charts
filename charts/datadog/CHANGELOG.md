@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.283.2
+
+* Apply `agents.containers.agentDataPlane.securityContext` to the `agent-data-plane` container again. It stopped being rendered in 3.163.0, so the container ran without the documented default of `readOnlyRootFilesystem: true`, unlike the other Agent containers, and overrides had no effect.
+
 ## 3.283.1
 
 * Stop setting `DD_SBOM_CONTAINER_IMAGE_USE_MOUNT` on Agent 7.87.0 and later, which scan container images in place by default, from the containerd snapshotter directories that `datadog.sbom.containerImage.uncompressedLayersSupport` mounts read-only. Images with `agents.image.doNotCheckTag` keep the variable, which a 7.87.0 or later Agent ignores with a warning. The Agent container keeps the `SYS_ADMIN` capability, which the in-place scan uses to find the directories that a later image layer replaced.

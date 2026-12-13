@@ -2524,6 +2524,8 @@ spec:
             requests:
               cpu: 100m
               memory: 200Mi
+          securityContext:
+            readOnlyRootFilesystem: true
           volumeMounts:
             - mountPath: /tmp
               name: tmpdir
