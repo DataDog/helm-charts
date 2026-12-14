@@ -32,6 +32,14 @@
             }
           }
         },
+        "networkMonitoring": {
+          "type": "object",
+          "properties": {
+            "directSend": {
+              "type": "boolean"
+            }
+          }
+        },
         "networkPath": {
           "type": "object",
           "properties": {

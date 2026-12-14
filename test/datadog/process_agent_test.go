@@ -425,9 +425,9 @@ func TestProcessPasswdMountPaths(t *testing.T) {
 			expectedMounts: map[string][]string{"process-agent": {legacy}},
 		},
 		{
-			name:           "core and network process sidecar",
+			name:           "core and legacy network process sidecar",
 			tag:            "7.86.0",
-			overrides:      map[string]string{"datadog.networkMonitoring.enabled": "true"},
+			overrides:      map[string]string{"datadog.networkMonitoring.enabled": "true", "datadog.networkMonitoring.directSend": "false"},
 			expectedMounts: map[string][]string{"agent": {host}, "process-agent": {host}},
 		},
 		// GKE Autopilot keeps /etc/passwd until a published WorkloadAllowlist permits /host/etc/passwd.
@@ -461,12 +461,13 @@ func TestProcessPasswdMountPaths(t *testing.T) {
 			expectedMounts: map[string][]string{"process-agent": {legacy}},
 		},
 		{
-			name: "autopilot core and network process sidecar",
+			name: "autopilot core and legacy network process sidecar",
 			tag:  "7.86.0",
 			overrides: map[string]string{
-				"providers.gke.autopilot":           "true",
-				"datadog.envDict.HELM_FORCE_RENDER": "true",
-				"datadog.networkMonitoring.enabled": "true",
+				"providers.gke.autopilot":              "true",
+				"datadog.envDict.HELM_FORCE_RENDER":    "true",
+				"datadog.networkMonitoring.enabled":    "true",
+				"datadog.networkMonitoring.directSend": "false",
 			},
 			expectedMounts: map[string][]string{"agent": {legacy}, "process-agent": {legacy}},
 		},
@@ -709,14 +710,12 @@ func verifyOnlyNetworkMonitoringEnabled(t *testing.T, manifest string) {
 	assert.Equal(t, "true", coreEnvs[DDProcessRunInCoreAgentEnabled])
 	assert.False(t, getPasswdMount(t, coreAgentContainer.VolumeMounts))
 
-	processAgentContainer, ok := getContainer(t, deployment.Spec.Template.Spec.Containers, "process-agent")
+	assert.Equal(t, "true", coreEnvs[DDSystemProbeEnabled])
+	assert.Equal(t, "true", coreEnvs[DDNetworkMonitoringEnabled])
+	_, ok = getContainer(t, deployment.Spec.Template.Spec.Containers, "system-probe")
 	assert.True(t, ok)
-	processEnvs := getEnvVarMap(processAgentContainer.Env)
-	assertFalseCommonProcessEnvs(t, processEnvs)
-	assert.Equal(t, "true", coreEnvs[DDProcessRunInCoreAgentEnabled])
-	assert.Equal(t, "true", processEnvs[DDSystemProbeEnabled])
-	assert.Equal(t, "true", processEnvs[DDNetworkMonitoringEnabled])
-	assert.False(t, getPasswdMount(t, processAgentContainer.VolumeMounts))
+	_, ok = getContainer(t, deployment.Spec.Template.Spec.Containers, "process-agent")
+	assert.False(t, ok)
 }
 
 func verifyOrchestratorEnabledLatest(t *testing.T, manifest string) {
