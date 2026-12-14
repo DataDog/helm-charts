@@ -1,17 +1,14 @@
 # Datadog changelog
 
-## 3.284.0
+## 3.285.0
 
 * Enable Agent Data Plane by default on Linux for Agent 7.84.0 and later, matching the Datadog Operator's Linux Agent Data Plane default. `datadog.dataPlane.enabled` now defaults to unset: when omitted, the chart adds the `agent-data-plane` container to the Agent DaemonSet, which takes over DogStatsD from the core Agent. The default stays off for Windows, for Agent versions before 7.84.0, when `agents.image.doNotCheckTag` is set, when `datadog.dataPlane.dogstatsd.enabled` is false, when DogStatsD is disabled in the core Agent with `DD_USE_DOGSTATSD: false` in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` or with `use_dogstatsd: false` in `agents.customAgentConfig` (otherwise ADP would have no pipeline, and would exit and restart repeatedly), on GKE GDC, and on GKE Autopilot clusters without WorkloadAllowlist support. Set `datadog.dataPlane.enabled` to `false` to opt out; an explicit `true` or `false` always takes precedence. If DogStatsD is disabled some other way, such as through `envFrom` or a ConfigMap, set `datadog.dataPlane.enabled` to `false`. Like the other Agent containers, `agent-data-plane` has no default resource requests or limits outside GKE Autopilot. If the Agent's namespace has a ResourceQuota on compute resources and no LimitRange that provides defaults, set `agents.containers.agentDataPlane.resources`, or set `datadog.dataPlane.enabled` to `false`, before upgrading: otherwise the quota rejects the new Agent pods and nodes are left without an Agent as the DaemonSet rolls out.
 
 ## 3.284.0
 
+* Apply `agents.containers.agentDataPlane.securityContext` to the `agent-data-plane` container again. It stopped being rendered in 3.163.0, so the container ran without the documented default of `readOnlyRootFilesystem: true`, unlike the other Agent containers, and overrides had no effect.
 * Make Agent Data Plane internal telemetry collection opt-in with the new `datadog.dataPlane.telemetry.enabled` value, which defaults to `false`. Previously, enabling ADP always added an `openmetrics` autodiscovery check on the `agent-data-plane` container. Releases that set `datadog.dataPlane.enabled` and want to keep collecting ADP telemetry need to set `datadog.dataPlane.telemetry.enabled` to `true`.
 * Fix that `openmetrics` check on Agent 7.81.0 and later. ADP 1.2.0, first bundled with Agent 7.81.0, stopped serving internal telemetry on `agents.containers.agentDataPlane.telemetryApiPort` (5102) and serves it on `agents.containers.agentDataPlane.unprivilegedApiPort` (5100) instead, so the check failed with "connection refused" and collected no ADP metrics. On those versions, the check now scrapes the unprivileged API port, and the chart no longer sets `DD_DATA_PLANE_TELEMETRY_ENABLED` and `DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR`, which ADP ignores. Older Agents keep the dedicated telemetry port when telemetry is enabled.
-
-## 3.283.2
-
-* Apply `agents.containers.agentDataPlane.securityContext` to the `agent-data-plane` container again. It stopped being rendered in 3.163.0, so the container ran without the documented default of `readOnlyRootFilesystem: true`, unlike the other Agent containers, and overrides had no effect.
 
 ## 3.283.1
 
