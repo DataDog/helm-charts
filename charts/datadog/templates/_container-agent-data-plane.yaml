@@ -3,6 +3,7 @@
   image: "{{ include "image-path" (dict "root" .Values "image" .Values.agents.image) }}"
   imagePullPolicy: {{ .Values.agents.image.pullPolicy }}
   command: ["agent-data-plane", "--config", "{{ template "datadog.confPath" . }}/datadog.yaml", "run"]
+{{ include "generate-security-context" (dict "securityContext" .Values.agents.containers.agentDataPlane.securityContext "targetSystem" .Values.targetSystem "seccomp" "" "kubeversion" .Capabilities.KubeVersion.Version) | nindent 2 }}
   resources:
 {{- if and (empty .Values.agents.containers.agentDataPlane.resources) .Values.providers.gke.autopilot -}}
 {{ include "default-container-resources" . | indent 4 }}
@@ -46,11 +47,13 @@
     - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
     {{- $privilegedApiPort := .Values.agents.containers.agentDataPlane.privilegedApiPort }}
       value: "tcp://0.0.0.0:{{ $privilegedApiPort }}"
+    {{- if and .Values.datadog.dataPlane.telemetry.enabled (eq (include "data-plane-has-dedicated-telemetry-listener" .) "true") }}
     - name: DD_DATA_PLANE_TELEMETRY_ENABLED
       value: "true"
     - name: DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR
     {{- $telemetryApiPort := .Values.agents.containers.agentDataPlane.telemetryApiPort }}
       value: "tcp://127.0.0.1:{{ $telemetryApiPort }}"
+    {{- end }}
     {{- include "additional-env-entries" .Values.agents.containers.agentDataPlane.env | indent 4 }}
     {{- include "additional-env-dict-entries" .Values.agents.containers.agentDataPlane.envDict | indent 4 }}
   volumeMounts:

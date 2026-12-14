@@ -1674,6 +1674,10 @@ datadog:
       # datadog.dataPlane.dogstatsd.enabled -- Whether or not DogStatsD is enabled in the data plane
       enabled: true
 
+    telemetry:
+      # datadog.dataPlane.telemetry.enabled -- Collect Agent Data Plane internal telemetry with an `openmetrics` autodiscovery check on the `agent-data-plane` container. The metrics are sent with the `datadog.agent` namespace.
+      enabled: false
+
   ## Datadog Operator
   ## * Enable the Datadog Operator chart dependency.
   ## * Configure the Datadog Operator sub-chart using the values config, `operator`.
@@ -2880,7 +2884,8 @@ agents:
       privilegedApiPort: 5101
 
       # agents.containers.agentDataPlane.telemetryApiPort -- Port for telemetry API server, used for exposing internal
-      # telemetry to be scraped by the Agent
+      # telemetry to be scraped by the Agent. Only used when `datadog.dataPlane.telemetry.enabled` is true with Agent versions
+      # before 7.81.0; later versions serve telemetry on `agents.containers.agentDataPlane.unprivilegedApiPort`.
       telemetryApiPort: 5102
 
       # agents.containers.agentDataPlane.livenessProbe -- Override default agent-data-plane liveness probe settings
