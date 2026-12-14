@@ -415,6 +415,7 @@ datadog.containerInclude: ""
 datadog.containerIncludeLogs: ""
 datadog.containerIncludeMetrics: ""
 datadog.containerLifecycle.enabled: ""
+datadog.containerLifecycle.extendedSet: ""
 datadog.containerRuntimeSupport.enabled: ""
 datadog.criSocketPath: spec.global.criSocketPath
 datadog.csi.enabled: ""

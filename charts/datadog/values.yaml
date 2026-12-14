@@ -1646,6 +1646,8 @@ datadog:
   containerLifecycle:
     # datadog.containerLifecycle.enabled -- Enable container lifecycle events collection
     enabled: true
+    # datadog.containerLifecycle.extendedSet -- Enable the extended set of container lifecycle events. Requires Agent 7.85.0+
+    extendedSet: true
 
   csi:
     # datadog.csi.enabled -- Enable datadog csi driver

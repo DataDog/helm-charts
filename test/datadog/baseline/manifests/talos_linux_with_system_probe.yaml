@@ -2173,6 +2173,8 @@ spec:
               value: etcd kube_scheduler kube_controller_manager kubernetes_state
             - name: DD_CONTAINER_LIFECYCLE_ENABLED
               value: "true"
+            - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
+              value: "true"
             - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
               value: "true"
             - name: DD_EXPVAR_PORT
