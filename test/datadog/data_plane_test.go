@@ -17,6 +17,8 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 		name      string
 		overrides map[string]string
 		expectADP bool
+		// userSetsDataPlaneEnv skips the check of the chart's DD_DATA_PLANE_ENABLED, which the case sets itself.
+		userSetsDataPlaneEnv bool
 	}{
 		{
 			name:      "omitted with default agent enables ADP",
@@ -160,6 +162,61 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 			},
 			expectADP: true,
 		},
+		// The agent container's own env overrides the chart's DD_DATA_PLANE_* values; datadog.env comes before them.
+		{
+			name:      "omitted with DD_DATA_PLANE_DOGSTATSD_ENABLED=false in agents.containers.agent.envDict disables ADP",
+			overrides: map[string]string{"agents.containers.agent.envDict.DD_DATA_PLANE_DOGSTATSD_ENABLED": "false"},
+			expectADP: false,
+		},
+		{
+			name: "omitted with DD_DATA_PLANE_ENABLED=false in agents.containers.agent.env disables ADP",
+			overrides: map[string]string{
+				"agents.containers.agent.env[0].name":  "DD_DATA_PLANE_ENABLED",
+				"agents.containers.agent.env[0].value": "false",
+			},
+			expectADP:            false,
+			userSetsDataPlaneEnv: true,
+		},
+		{
+			name:                 "omitted with DD_DATA_PLANE_ENABLED=false in datadog.envDict enables ADP",
+			overrides:            map[string]string{"datadog.envDict.DD_DATA_PLANE_ENABLED": "false"},
+			expectADP:            true,
+			userSetsDataPlaneEnv: true,
+		},
+		{
+			name:      "omitted with DD_DATA_PLANE_DOGSTATSD_ENABLED=true in agents.containers.agent.envDict enables ADP",
+			overrides: map[string]string{"agents.containers.agent.envDict.DD_DATA_PLANE_DOGSTATSD_ENABLED": "true"},
+			expectADP: true,
+		},
+		// The version check reads agents.image.tag, so it can't tell which Agent a digest points to.
+		{
+			name:      "omitted with agents.image.digest disables ADP",
+			overrides: map[string]string{"agents.image.digest": "sha256:9b4be18f644bd35dad2387f37d9859674080889642b970c0e924d027c4182f6d"},
+			expectADP: false,
+		},
+		{
+			name: "explicit true with agents.image.digest enables ADP",
+			overrides: map[string]string{
+				"datadog.dataPlane.enabled": "true",
+				"agents.image.digest":       "sha256:9b4be18f644bd35dad2387f37d9859674080889642b970c0e924d027c4182f6d",
+			},
+			expectADP: true,
+		},
+		// The Datadog WorkloadAllowlist doesn't allow the datadog-yaml mount in the agent-data-plane container.
+		{
+			name: "omitted on GKE Autopilot with WorkloadAllowlists and useConfigMap disables ADP",
+			overrides: map[string]string{
+				"providers.gke.autopilot":           "true",
+				"datadog.envDict.HELM_FORCE_RENDER": "true",
+				"agents.useConfigMap":               "true",
+			},
+			expectADP: false,
+		},
+		{
+			name:      "omitted with useConfigMap outside GKE Autopilot enables ADP",
+			overrides: map[string]string{"agents.useConfigMap": "true"},
+			expectADP: true,
+		},
 		{
 			name:      "explicit false disables ADP",
 			overrides: map[string]string{"datadog.dataPlane.enabled": "false"},
@@ -210,6 +267,9 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 			_, hasADP := getContainer(t, ds.Spec.Template.Spec.Containers, "agent-data-plane")
 			assert.Equal(t, tt.expectADP, hasADP, "unexpected agent-data-plane container presence")
 
+			if tt.userSetsDataPlaneEnv {
+				return
+			}
 			agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
 			require.True(t, ok, "expected agent container")
 			dataPlaneEnv, hasDataPlaneEnv := getEnvValue(agent.Env, "DD_DATA_PLANE_ENABLED")
