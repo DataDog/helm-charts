@@ -123,6 +123,22 @@ func Test_workloadIdentitySkipsAPIKeySecret(t *testing.T) {
 	}
 }
 
+func Test_workloadIdentityKeepsAPIKeySecretForRollback(t *testing.T) {
+	overrides := wifOverrides(map[string]string{"datadog.apiKey": "0123456789abcdef0123456789abcdef"})
+	manifest, err := renderWIF(t, "secret-api-key", overrides)
+	require.NoError(t, err)
+	var secret corev1.Secret
+	common.Unmarshal(t, manifest, &secret)
+	assert.Equal(t, "datadog", secret.Name)
+	assert.Contains(t, secret.Data, "api-key")
+
+	for _, template := range []string{"daemonset", "cluster-agent-deployment", "agent-clusterchecks-deployment"} {
+		t.Run(template, func(t *testing.T) {
+			assertWIFPod(t, wifPodSpec(t, template, overrides))
+		})
+	}
+}
+
 func Test_workloadIdentitySCCAllowsProjectedVolumes(t *testing.T) {
 	manifest, err := renderWIF(t, "agent-scc", wifOverrides(map[string]string{
 		"agents.podSecurity.securityContextConstraints.create": "true",

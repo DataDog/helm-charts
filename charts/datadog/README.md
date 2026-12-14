@@ -1082,7 +1082,7 @@ helm install <RELEASE_NAME> \
 | datadog.tags | list | `[]` | List of static tags to attach to every metric, event and service check collected by this Agent. |
 | datadog.traceroute.enabled | bool | `nil` | Enable traceroutes in system-probe for Network Path. Empty values use the default setting in the datadog agent: Agent 7.84.0+ enables traceroute automatically when Network Path dynamic tests are enabled. |
 | datadog.useHostPID | bool | `true` | Run the agent in the host's PID namespace, required for origin detection / unified service tagging |
-| datadog.workloadIdentity.enabled | bool | `false` | Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token instead of `datadog.apiKey` |
+| datadog.workloadIdentity.enabled | bool | `false` | Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token instead of `datadog.apiKey`. The chart keeps the API key Secret while `datadog.apiKey` is set, so you can roll back by turning this off. |
 | datadog.workloadIdentity.expirationSeconds | int | `3600` | Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime. |
 | datadog.workloadIdentity.orgUUID | string | `nil` | UUID of the Datadog organization to authenticate to. The token audience is `datadog/<orgUUID>`. |
 | datadog.workloadIdentity.refreshIntervalMins | int | `10` | How often the Agent exchanges the token for a new intake key. Must be at least 1 and below 20% of `expirationSeconds` (the kubelet rotates the token at 80% of its lifetime). |
