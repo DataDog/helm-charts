@@ -221,6 +221,8 @@
     {{- end }}
     - name: DD_CONTAINER_LIFECYCLE_ENABLED
       value: {{ .Values.datadog.containerLifecycle.enabled | quote | default "true" }}
+    - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
+      value: {{ .Values.datadog.containerLifecycle.extendedSet | quote | default "true" }}
     - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
       value: {{ (include "should-enable-k8s-resource-monitoring" .) | quote }}
     - name: DD_EXPVAR_PORT
