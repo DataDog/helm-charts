@@ -595,6 +595,33 @@ false
 {{- end -}}
 
 {{/*
+Return true if Agent Data Plane serves its internal telemetry on a dedicated listener
+(`agents.containers.agentDataPlane.telemetryApiPort`).
+
+ADP 1.2.0 (first bundled with Agent 7.81.0) dropped that listener and serves telemetry on its unprivileged API
+(`agents.containers.agentDataPlane.unprivilegedApiPort`) instead. Images with `agents.image.doNotCheckTag` are
+assumed to be recent.
+*/}}
+{{- define "data-plane-has-dedicated-telemetry-listener" -}}
+{{- if and (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.81.0-0" (include "get-agent-version" .)) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return the port Agent Data Plane serves its internal telemetry (`/metrics`) on.
+*/}}
+{{- define "data-plane-telemetry-port" -}}
+{{- if eq (include "data-plane-has-dedicated-telemetry-listener" .) "true" -}}
+{{- .Values.agents.containers.agentDataPlane.telemetryApiPort -}}
+{{- else -}}
+{{- .Values.agents.containers.agentDataPlane.unprivilegedApiPort -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return env var settings for Core Agent when Data Plane feature is enabled
 */}}
 {{- define "core-agent-data-plane-env" -}}

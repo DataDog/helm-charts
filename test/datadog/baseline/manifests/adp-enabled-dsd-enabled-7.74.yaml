@@ -1775,17 +1775,7 @@ spec:
       app: datadog
   template:
     metadata:
-      annotations:
-        ad.datadoghq.com/agent-data-plane.check_names: '["openmetrics"]'
-        ad.datadoghq.com/agent-data-plane.init_configs: '[{}]'
-        ad.datadoghq.com/agent-data-plane.instances: |
-          [{
-            "prometheus_url":"http://127.0.0.1:5102/metrics",
-            "metrics":["*"],
-            "namespace": "datadog.agent",
-            "send_distribution_buckets": true,
-            "max_returned_metrics": 4000
-          }]
+      annotations: {}
       labels:
         admission.datadoghq.com/enabled: "false"
         agent.datadoghq.com/component: agent
@@ -2170,10 +2160,6 @@ spec:
               value: tcp://0.0.0.0:5100
             - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
               value: tcp://0.0.0.0:5101
-            - name: DD_DATA_PLANE_TELEMETRY_ENABLED
-              value: "true"
-            - name: DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR
-              value: tcp://127.0.0.1:5102
           image: registry.datadoghq.com/agent:7.74.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
