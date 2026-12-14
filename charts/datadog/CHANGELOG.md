@@ -2,7 +2,7 @@
 
 ## 3.284.0
 
-* Add `datadog.containerLifecycle.extendedSet` (default `true`), which sets `DD_CONTAINER_LIFECYCLE_EXTENDED_SET` on the Agent container to enable the extended set of container lifecycle events, in place of the base set collected so far. Requires Agent 7.84.0+; set it to `false` to collect termination events only.
+* Add `datadog.containerLifecycle.extendedSet` (default `true`, requiring Agent 7.85.0+), which sets `DD_CONTAINER_LIFECYCLE_EXTENDED_SET` on the Agent container to enable the extended set of container lifecycle events rather than termination events only.
 
 ## 3.283.1
 

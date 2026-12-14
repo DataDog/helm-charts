@@ -828,7 +828,7 @@ helm install <RELEASE_NAME> \
 | datadog.containerIncludeLogs | string | `nil` | Include logs in Agent Autodiscovery, as a space-separated list |
 | datadog.containerIncludeMetrics | string | `nil` | Include metrics in Agent Autodiscovery, as a space-separated list |
 | datadog.containerLifecycle.enabled | bool | `true` | Enable container lifecycle events collection |
-| datadog.containerLifecycle.extendedSet | bool | `true` | Enable the extended set of container lifecycle events. Requires Agent 7.84.0+ |
+| datadog.containerLifecycle.extendedSet | bool | `true` | Enable the extended set of container lifecycle events. Requires Agent 7.85.0+ |
 | datadog.containerRuntimeSupport.enabled | bool | `true` | Set this to false to disable agent access to container runtime. |
 | datadog.criSocketPath | string | `nil` | Path to the container runtime socket (if different from Docker) |
 | datadog.csi.enabled | bool | `false` | Enable datadog csi driver Requires version 7.67 or later of the cluster agent Note:   - When set to true, the CSI driver subchart will be installed automatically.   - Do not install the CSI driver separately if this is enabled, or you may hit conflicts. |
