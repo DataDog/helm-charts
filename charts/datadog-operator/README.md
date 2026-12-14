@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.34.0-dev.3](https://img.shields.io/badge/Version-2.34.0--dev.3-informational?style=flat-square) ![AppVersion: 1.33.0-rc.2](https://img.shields.io/badge/AppVersion-1.33.0--rc.2-informational?style=flat-square)
+![Version: 2.34.0-dev.4](https://img.shields.io/badge/Version-2.34.0--dev.4-informational?style=flat-square) ![AppVersion: 1.33.0-rc.2](https://img.shields.io/badge/AppVersion-1.33.0--rc.2-informational?style=flat-square)
 
 ## Values
 
@@ -65,9 +65,13 @@
 | remoteConfiguration.enabled | bool | `false` | If true, enables Remote Configuration in the Datadog Operator (beta). Requires clusterName, API and App keys to be set. |
 | replicaCount | int | `1` | Number of instances of Datadog Operator |
 | resources | object | `{}` | Set resources requests/limits for Datadog Operator PODs |
+| secretBackend.allowedNamespaces | list | `[]` | Namespaces whose Kubernetes Secrets any resource can reference, in addition to its own namespace. Requires `secretBackend.type: k8s.secrets` without `secretBackend.command`, and v1.34.0+ |
 | secretBackend.arguments | string | `""` | Specifies the space-separated arguments passed to the command that implements the secret backend api |
 | secretBackend.command | string | `""` | Specifies the path to the command that implements the secret backend api |
+| secretBackend.config | object | `{}` | Configuration for the `secretBackend.type` backend, passed to the Operator as JSON. Requires v1.32.0+ |
 | secretBackend.refreshInterval | string | `nil` | Specifies the secret backend refresh interval in seconds. |
+| secretBackend.resourceReferences.enabled | bool | `false` | Enables `ENC[]` secret references in resources such as DatadogGenericResource. Requires v1.34.0+ |
+| secretBackend.type | string | `""` | Secret backend type for the embedded secret-generic-connector, for example `k8s.secrets`. `secretBackend.command` takes precedence when both are set. Requires v1.32.0+ |
 | serviceAccount.annotations | object | `{}` | Allows setting additional annotations for service account |
 | serviceAccount.automountServiceAccountToken | bool | `true` | Specifies whether the service account token should be automatically mounted |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
