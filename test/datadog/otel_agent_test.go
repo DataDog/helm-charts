@@ -863,3 +863,101 @@ func verifyAgentImage(t *testing.T, manifest string, expectedImage string) {
 
 	assert.Equal(t, expectedImage, agentContainer.Image, "should use exact expected agent image")
 }
+
+func Test_otelAgentGatewayTopologyEnvVars(t *testing.T) {
+	const (
+		gatewayDestinationEnv = "DD_OTELCOLLECTOR_GATEWAY_DESTINATION"
+		gatewayServiceEnv     = "DD_OTELCOLLECTOR_GATEWAY_SERVICE"
+		expectedService       = "monitoring/datadog-otel-agent-gateway"
+	)
+	baseOverrides := func(extra map[string]string) map[string]string {
+		overrides := map[string]string{
+			"datadog.apiKeyExistingSecret":  "datadog-secret",
+			"datadog.appKeyExistingSecret":  "datadog-secret",
+			"datadog.otelCollector.enabled": "true",
+		}
+		for k, v := range extra {
+			overrides[k] = v
+		}
+		return overrides
+	}
+	command := func(showOnly string, extra map[string]string) common.HelmCommand {
+		return common.HelmCommand{
+			ReleaseName: "datadog",
+			Namespace:   "monitoring",
+			ChartPath:   "../../charts/datadog",
+			ShowOnly:    []string{showOnly},
+			Values:      []string{"../../charts/datadog/values.yaml"},
+			Overrides:   baseOverrides(extra),
+		}
+	}
+
+	tests := []struct {
+		name      string
+		command   common.HelmCommand
+		assertion func(t *testing.T, manifest string)
+	}{
+		{
+			name:    "DaemonSet in the Gateway setup reports the Gateway Service as its destination",
+			command: command("templates/daemonset.yaml", map[string]string{"otelAgentGateway.enabled": "true"}),
+			assertion: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				container, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+				assert.True(t, ok)
+				envs := getEnvVarMap(container.Env)
+				assert.Equal(t, expectedService, envs[gatewayDestinationEnv])
+				assert.NotContains(t, envs, gatewayServiceEnv)
+			},
+		},
+		{
+			name:    "DaemonSet without the Gateway reports no gateway destination",
+			command: command("templates/daemonset.yaml", nil),
+			assertion: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				container, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+				assert.True(t, ok)
+				envs := getEnvVarMap(container.Env)
+				assert.NotContains(t, envs, gatewayDestinationEnv)
+				assert.NotContains(t, envs, gatewayServiceEnv)
+			},
+		},
+		{
+			name:    "Gateway Deployment reports its Service",
+			command: command("templates/otel-agent-gateway-deployment.yaml", map[string]string{"otelAgentGateway.enabled": "true"}),
+			assertion: func(t *testing.T, manifest string) {
+				var deployment appsv1.Deployment
+				common.Unmarshal(t, manifest, &deployment)
+				container, ok := getContainer(t, deployment.Spec.Template.Spec.Containers, "otel-agent")
+				assert.True(t, ok)
+				envs := getEnvVarMap(container.Env)
+				assert.Equal(t, expectedService, envs[gatewayServiceEnv])
+				assert.NotContains(t, envs, gatewayDestinationEnv)
+			},
+		},
+		{
+			name: "Gateway StatefulSet reports its Service",
+			command: command("templates/otel-agent-gateway-statefulset.yaml", map[string]string{
+				"otelAgentGateway.enabled":         "true",
+				"otelAgentGateway.controller.type": "StatefulSet",
+			}),
+			assertion: func(t *testing.T, manifest string) {
+				var statefulSet appsv1.StatefulSet
+				common.Unmarshal(t, manifest, &statefulSet)
+				container, ok := getContainer(t, statefulSet.Spec.Template.Spec.Containers, "otel-agent")
+				assert.True(t, ok)
+				envs := getEnvVarMap(container.Env)
+				assert.Equal(t, expectedService, envs[gatewayServiceEnv])
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			manifest, err := common.RenderChart(t, tt.command)
+			assert.Nil(t, err, "couldn't render template")
+			tt.assertion(t, manifest)
+		})
+	}
+}
