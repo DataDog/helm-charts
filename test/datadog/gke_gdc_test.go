@@ -45,6 +45,29 @@ func Test_gdcConfigs(t *testing.T) {
 			assertions: verifyDaemonsetGDCConstraints,
 		},
 		{
+			// SBOM collection is off on GDC, so the runtime storage volumes stay
+			// out even when the direct scan is requested.
+			name: "sbom container image with direct scan",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":                    "datadog-secret",
+					"datadog.appKeyExistingSecret":                    "datadog-secret",
+					"agents.image.doNotCheckTag":                      "true",
+					"providers.gke.gdc":                               "true",
+					"datadog.sbom.containerImage.enabled":             "true",
+					"datadog.sbom.containerImage.overlayFSDirectScan": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				assertNoSBOMStorageVolumes(t, manifest)
+			},
+		},
+		{
 			name: "gpu monitoring with vendor amd",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",
