@@ -7,7 +7,12 @@ metadata:
 {{ include "datadog.labels" . | indent 4 }}
     datadoghq.com/component: endpoint-config
 data:
+{{- /* The operator subchart reads this through lookup and requires the Secret it names to exist. */}}
+{{- if eq (include "datadog.apiKeySecretExists" .) "true" }}
   api-key-secret-name: {{ default "" ( include "datadog.apiSecretName" . ) }}
+{{- else }}
+  api-key-secret-name: ""
+{{- end }}
 {{- if or .Values.datadog.appKey .Values.datadog.appKeyExistingSecret }}
   app-key-secret-name: {{ default "" ( include "datadog.appKeySecretName" . )  }}
 {{- end }}

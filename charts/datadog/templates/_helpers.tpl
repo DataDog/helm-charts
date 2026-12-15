@@ -796,6 +796,11 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
 {{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (eq (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
+{{- /* Workload identity keeps the API key Secret only while datadog.apiKey is set, so turning it off is a safe rollback. */ -}}
+{{- define "datadog.apiKeySecretExists" -}}
+{{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (ne (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
 {{- define "datadog.workloadIdentity.mountPath" -}}/var/run/secrets/datadoghq.com/workload-identity{{- end -}}
 
 {{- define "datadog.workloadIdentity.volume" -}}

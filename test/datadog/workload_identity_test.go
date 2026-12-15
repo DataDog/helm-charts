@@ -139,6 +139,27 @@ func Test_workloadIdentityKeepsAPIKeySecretForRollback(t *testing.T) {
 	}
 }
 
+func Test_workloadIdentityEndpointConfigNamesOnlyExistingSecret(t *testing.T) {
+	tests := []struct {
+		name  string
+		extra map[string]string
+		want  string
+	}{
+		{name: "no API key", extra: nil, want: ""},
+		{name: "datadog.apiKey", extra: map[string]string{"datadog.apiKey": "0123456789abcdef0123456789abcdef"}, want: "datadog"},
+		{name: "apiKeyExistingSecret", extra: map[string]string{"datadog.apiKeyExistingSecret": "my-api-key"}, want: "my-api-key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			manifest, err := renderWIF(t, "datadog-endpoint-configmap", wifOverrides(tt.extra))
+			require.NoError(t, err)
+			var cm corev1.ConfigMap
+			common.Unmarshal(t, manifest, &cm)
+			assert.Equal(t, tt.want, cm.Data["api-key-secret-name"])
+		})
+	}
+}
+
 func Test_workloadIdentitySCCAllowsProjectedVolumes(t *testing.T) {
 	manifest, err := renderWIF(t, "agent-scc", wifOverrides(map[string]string{
 		"agents.podSecurity.securityContextConstraints.create": "true",
