@@ -62,38 +62,10 @@ function findPreviousTag(tags, chartName, version) {
   return best ? best.tag : null;
 }
 
-// Operator release-candidate bumps made by the release automation, e.g. "Update Datadog
-// Operator chart for 1.32.0-rc.3." or "[datadog-crds] Update for operator v1.32.0-rc.3".
+// PR titles of Operator release-candidate bumps made by the release automation, e.g.
+// "[datadog-operator] Update for operator v1.32.0-rc.3".
 function isReleaseCandidateBump(text) {
   return /^(\[[^\]]*\]\s*)*(update|bump)\b.*\bv?\d+\.\d+\.\d+-rc\.?\d+\b/i.test(text.trim());
-}
-
-// CHANGELOG.md sections for versions in (previous, current], in file order, without
-// release-candidate bump bullets. Sections left empty are dropped.
-function changelogSections(changelog, previousVersion, currentVersion) {
-  const previous = parseVersion(previousVersion);
-  const current = parseVersion(currentVersion);
-  const sections = [];
-  let section = null;
-  for (const line of changelog.split('\n')) {
-    const heading = line.match(/^## (v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/);
-    if (heading || line.startsWith('## ')) {
-      const parsed = heading ? tryParseVersion(heading[1]) : null;
-      const included = parsed && compareVersions(parsed, previous) > 0 && compareVersions(parsed, current) <= 0;
-      section = included ? { heading: line.slice(3).trim(), lines: [] } : null;
-      if (section) sections.push(section);
-    } else if (section) {
-      section.lines.push(line);
-    }
-  }
-  return sections
-    .map(({ heading, lines }) => ({
-      heading,
-      text: lines.filter(line => !(line.startsWith('* ') && isReleaseCandidateBump(line.slice(2)))).join('\n').trim(),
-    }))
-    .filter(({ text }) => text)
-    .map(({ heading, text }) => `### ${heading}\n\n${text}`)
-    .join('\n\n');
 }
 
 // PR numbers referenced by squash-merge ("title (#123)") or merge-commit subjects.
@@ -149,12 +121,8 @@ function releaseDescription(body) {
   return (end === -1 ? lines : lines.slice(0, end)).join('\n').trim();
 }
 
-function buildReleaseBody({ description, changelog, notes }) {
-  const parts = [];
-  if (description) parts.push(description);
-  if (changelog) parts.push(`## Changelog\n\n${changelog}`);
-  if (notes) parts.push(notes);
-  return `${parts.join('\n\n')}\n`;
+function buildReleaseBody({ description, notes }) {
+  return `${[description, notes].filter(Boolean).join('\n\n')}\n`;
 }
 
 function git(args, cwd) {
@@ -197,12 +165,6 @@ async function updateChartReleaseNotes({ github, context, core, chartDir, cwd = 
     core.info(`No previous release of ${name} before ${version}; keeping generated notes`);
     return;
   }
-  const previousVersion = previousTag.slice(name.length + 1);
-
-  const changelogPath = path.join(cwd, chartDir, 'CHANGELOG.md');
-  const changelog = fs.existsSync(changelogPath)
-    ? changelogSections(fs.readFileSync(changelogPath, 'utf8'), previousVersion, version)
-    : '';
 
   const subjects = git(['log', '--format=%s', `${previousTag}..${context.sha}`, '--', chartDir], cwd)
     .split('\n').filter(Boolean);
@@ -214,7 +176,7 @@ async function updateChartReleaseNotes({ github, context, core, chartDir, cwd = 
   });
   const notes = filterGeneratedNotes(generated.body, pullNumbersFromSubjects(subjects));
 
-  const body = buildReleaseBody({ description: releaseDescription(release.body), changelog, notes });
+  const body = buildReleaseBody({ description: releaseDescription(release.body), notes });
   await github.rest.repos.updateRelease({ owner, repo, release_id: release.id, body });
   core.info(`Updated release notes for ${tag} (compared against ${previousTag})`);
 }
@@ -237,7 +199,6 @@ module.exports = {
   compareVersions,
   isReleaseCandidateBump,
   findPreviousTag,
-  changelogSections,
   pullNumbersFromSubjects,
   filterGeneratedNotes,
   releaseDescription,

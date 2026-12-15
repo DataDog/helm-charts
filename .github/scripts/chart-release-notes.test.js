@@ -12,7 +12,6 @@ const {
   compareVersions,
   isReleaseCandidateBump,
   findPreviousTag,
-  changelogSections,
   pullNumbersFromSubjects,
   filterGeneratedNotes,
   releaseDescription,
@@ -53,12 +52,10 @@ test('compareVersions: ignores v prefix', () => {
 
 test('isReleaseCandidateBump: release automation wording', () => {
   for (const text of [
-    'Update Datadog Operator chart for 1.32.0-rc.3.',
-    'Update Datadog Operator image tag to 1.26.0-rc.1.',
-    'Update CRDs from Datadog Operator v1.32.0-rc.1 release candidate tag.',
-    'Bump Operator image tag to 1.33.0-rc.1.',
     '[datadog-operator] Update for operator v1.32.0-rc.3',
+    '[datadog-crds] Update for operator v1.32.0-rc.3',
     '[datadog/datadog-crds] Update from operator 1.20.0-rc1',
+    'Update operator chart for 1.18.0-rc.2',
   ]) {
     assert.equal(isReleaseCandidateBump(text), true, text);
   }
@@ -66,9 +63,8 @@ test('isReleaseCandidateBump: release automation wording', () => {
 
 test('isReleaseCandidateBump: final bumps and contributions are kept', () => {
   for (const text of [
-    'Update Datadog Operator chart for 1.32.0.',
     '[datadog-operator] Update for operator v1.32.0',
-    'Add `statePolling.enabled` on Operator 1.33.0-rc.1 and later.',
+    '[datadog-operator] Add `statePolling.enabled` for Operator 1.33.0-rc.1 and later',
     'feat(datadog-operator): enable Linux ADP default for all sites',
   ]) {
     assert.equal(isReleaseCandidateBump(text), false, text);
@@ -114,78 +110,6 @@ test('findPreviousTag: no earlier release', () => {
 test('findPreviousTag: v-prefixed tags', () => {
   const tags = ['extendeddaemonset-v0.3.2', 'extendeddaemonset-0.3.1'];
   assert.equal(findPreviousTag(tags, 'extendeddaemonset', 'v0.3.3'), 'extendeddaemonset-v0.3.2');
-});
-
-// ---------------------------------------------------------------------------
-// changelogSections
-// ---------------------------------------------------------------------------
-
-const operatorChangelog = `# Changelog
-
-## 2.34.0-dev.1
-
-* Update Datadog Operator chart for 1.33.0-rc.1.
-
-## 2.33.0
-
-* Update Datadog Operator chart for 1.32.0.
-
-## 2.33.0-dev.4
-
-* feat(datadog-operator): enable Linux ADP default for all sites.
-
-## 2.33.0-dev.3
-
-* Update Datadog Operator chart for 1.32.0-rc.4.
-
-## 2.33.0-dev.1
-
-Re-applies the \`2.32.0-dev.*\` changes:
-
-* Update Datadog Operator chart for 1.32.0-rc.2.
-* Remove duplicate rule.
-
-## 2.32.0
-
-* feat(datadog-operator): enable Linux ADP default for AP1 and AP2.
-
-## 2.32.0-dev.6
-
-* Temporarily revert.
-`;
-
-test('changelogSections: stable release rolls up its dev sections', () => {
-  assert.equal(changelogSections(operatorChangelog, '2.32.0', '2.33.0'), `### 2.33.0
-
-* Update Datadog Operator chart for 1.32.0.
-
-### 2.33.0-dev.4
-
-* feat(datadog-operator): enable Linux ADP default for all sites.
-
-### 2.33.0-dev.1
-
-Re-applies the \`2.32.0-dev.*\` changes:
-
-* Remove duplicate rule.`);
-});
-
-test('changelogSections: dev release only gets its own section', () => {
-  assert.equal(changelogSections(operatorChangelog, '2.33.0-dev.3', '2.33.0-dev.4'),
-    '### 2.33.0-dev.4\n\n* feat(datadog-operator): enable Linux ADP default for all sites.');
-});
-
-test('changelogSections: a section with only a release-candidate bump is dropped', () => {
-  assert.equal(changelogSections(operatorChangelog, '2.33.0', '2.34.0-dev.1'), '');
-});
-
-test('changelogSections: unparseable headings end a section and are skipped', () => {
-  const changelog = '## 1.1.0\n\n* a\n\n## Unreleased\n\n* b\n\n## 1.0.0 (deprecated)\n\n* c\n';
-  assert.equal(changelogSections(changelog, '0.9.0', '1.1.0'), '### 1.1.0\n\n* a\n\n### 1.0.0 (deprecated)\n\n* c');
-});
-
-test('changelogSections: no matching sections', () => {
-  assert.equal(changelogSections(operatorChangelog, '2.40.0', '2.41.0'), '');
 });
 
 // ---------------------------------------------------------------------------
@@ -246,8 +170,8 @@ test('releaseDescription: text before the generated notes', () => {
 });
 
 test('buildReleaseBody: skips empty parts', () => {
-  assert.equal(buildReleaseBody({ description: 'D', changelog: '### 1.0.0\n\n* a', notes: '' }),
-    'D\n\n## Changelog\n\n### 1.0.0\n\n* a\n');
+  assert.equal(buildReleaseBody({ description: 'D', notes: '' }), 'D\n');
+  assert.equal(buildReleaseBody({ description: 'D', notes: '## What\'s Changed\n* a' }), 'D\n\n## What\'s Changed\n* a\n');
 });
 
 // ---------------------------------------------------------------------------
@@ -307,8 +231,10 @@ test('updateChartReleaseNotes: rolls up dev changes since the previous stable re
   });
   commit('[datadog-operator] 2.32.0 (#1)', chart('2.32.0', '## 2.32.0\n\n* old\n'));
   run('tag', 'datadog-operator-2.32.0');
-  commit('[datadog-operator] dev.1 (#2)', chart('2.33.0-dev.1', '## 2.33.0-dev.1\n\n* rc\n\n## 2.32.0\n\n* old\n'));
+  commit('[datadog-operator] Update for operator v1.0.0-rc.1 (#2)', chart('2.33.0-dev.1', '## 2.33.0-dev.1\n\n* rc\n\n## 2.32.0\n\n* old\n'));
   run('tag', 'datadog-operator-2.33.0-dev.1');
+  commit('[datadog-operator] Add a value (#5)', chart('2.33.0-dev.2', '## 2.33.0-dev.2\n\n* value\n'));
+  run('tag', 'datadog-operator-2.33.0-dev.2');
   commit('[datadog] unrelated (#3)', { 'charts/datadog/Chart.yaml': 'name: datadog\nversion: 3.0.0\n' });
   const sha = commit('[datadog-operator] 2.33.0 (#4)',
     chart('2.33.0', '## 2.33.0\n\n* final\n\n## 2.33.0-dev.1\n\n* rc\n\n## 2.32.0\n\n* old\n'));
@@ -317,8 +243,9 @@ test('updateChartReleaseNotes: rolls up dev changes since the previous stable re
     release: { id: 7, tag: 'datadog-operator-2.33.0', target_commitish: sha, body: 'Datadog Operator\n\n## What\'s Changed\n* x' },
     generatedBody: [
       '## What\'s Changed',
-      '* dev.1 by @a in https://github.com/DataDog/helm-charts/pull/2',
+      '* [datadog-operator] Update for operator v1.0.0-rc.1 by @bot in https://github.com/DataDog/helm-charts/pull/2',
       '* unrelated by @b in https://github.com/DataDog/helm-charts/pull/3',
+      '* Add a value by @d in https://github.com/DataDog/helm-charts/pull/5',
       '* 2.33.0 by @c in https://github.com/DataDog/helm-charts/pull/4',
       '',
       '**Full Changelog**: https://github.com/DataDog/helm-charts/compare/datadog-operator-2.32.0...datadog-operator-2.33.0',
@@ -335,18 +262,8 @@ test('updateChartReleaseNotes: rolls up dev changes since the previous stable re
   assert.equal(github.calls.update[0].release_id, 7);
   assert.equal(github.calls.update[0].body, `Datadog Operator
 
-## Changelog
-
-### 2.33.0
-
-* final
-
-### 2.33.0-dev.1
-
-* rc
-
 ## What's Changed
-* dev.1 by @a in https://github.com/DataDog/helm-charts/pull/2
+* Add a value by @d in https://github.com/DataDog/helm-charts/pull/5
 * 2.33.0 by @c in https://github.com/DataDog/helm-charts/pull/4
 
 **Full Changelog**: https://github.com/DataDog/helm-charts/compare/datadog-operator-2.32.0...datadog-operator-2.33.0
