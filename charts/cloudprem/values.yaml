@@ -344,6 +344,14 @@ indexer:
   enabled: true
   # -- Pod size for the indexer. Determines resource limits/requests and config tuning parameters. Valid values: large, xlarge, 2xlarge, 4xlarge.
   podSize: xlarge
+  # -- Indexing mode: `standard` or `dedicated`.
+  # `standard` (default): indexing behaves as in previous chart versions.
+  # `dedicated`: each stream of incoming data is indexed by its own capacity, and the cluster grows and
+  # shrinks that capacity with traffic. This produces fewer, larger splits (lower S3 request and compaction
+  # cost) and reacts to load changes within seconds. Meant to run with indexer autoscaling
+  # (`indexer.autoscaling.enabled`); on a fixed-size cluster, traffic spikes are absorbed as backpressure
+  # instead of new capacity. Requires image v0.1.38 or newer.
+  indexingMode: standard
   # When autoscaling is enabled, replicaCount is ignored.
   replicaCount: 2
 
@@ -411,6 +419,8 @@ indexer:
 
   serviceAnnotations: {}
 
+  serviceTrafficDistribution: ""
+
   # serviceType: ClusterIP
   # restNodePort:
   # grpcNodePort:
@@ -461,27 +471,30 @@ indexer:
           target:
             type: Utilization
             averageUtilization: 70
+    # `tolerance` is only rendered on Kubernetes 1.35+.
     behavior:
       scaleUp:
         stabilizationWindowSeconds: 0
-        # selectPolicy: Max
-        # policies:
-        # - type: Percent
-        #   value: 20
-        #   periodSeconds: 60
-        # - type: Pods
-        #   value: 2
-        #   periodSeconds: 60
+        tolerance: 0
+        selectPolicy: Max
+        policies:
+          - type: Percent
+            value: 50
+            periodSeconds: 30
+          - type: Pods
+            value: 4
+            periodSeconds: 30
       scaleDown:
         stabilizationWindowSeconds: 300
-        # selectPolicy: Max
-        # policies:
-        # - type: Percent
-        #   value: 20
-        #   periodSeconds: 60
-        # - type: Pods
-        #   value: 2
-        #   periodSeconds: 60
+        tolerance: 0.1
+        selectPolicy: Max
+        policies:
+          - type: Percent
+            value: 25
+            periodSeconds: 60
+          - type: Pods
+            value: 3
+            periodSeconds: 60
 
   persistentVolume:
     enabled: false
@@ -985,10 +998,24 @@ compactor:
           name: cpu
           target:
             type: Utilization
-            averageUtilization: 80
+            averageUtilization: 75
+    # `tolerance` is only rendered on Kubernetes 1.35+.
     behavior:
       scaleUp:
-        stabilizationWindowSeconds: 60
+        stabilizationWindowSeconds: 0
+        tolerance: 0
+        selectPolicy: Max
+        policies:
+          - type: Percent
+            value: 100
+            periodSeconds: 15
+      scaleDown:
+        stabilizationWindowSeconds: 300
+        selectPolicy: Max
+        policies:
+          - type: Percent
+            value: 100
+            periodSeconds: 15
 
   # Extra env for compactor
   # Legacy map format (e.g. extraEnv: { KEY: VALUE }) is also supported for backward compatibility.

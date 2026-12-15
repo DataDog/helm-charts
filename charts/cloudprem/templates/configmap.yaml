@@ -1,3 +1,7 @@
+{{- $indexingMode := .Values.indexer.indexingMode }}
+{{- if not (has $indexingMode (list "standard" "dedicated")) }}
+  {{- fail (printf "Invalid indexer.indexingMode '%s'. Valid modes: standard, dedicated" (toString $indexingMode)) }}
+{{- end }}
 {{- $sizingMap := .Files.Get "sizing-map.yaml" | fromYaml }}
 {{- $sizingDefaults := dict }}
 {{- if not .Values.indexer.resources }}
@@ -8,6 +12,14 @@
 {{- if not .Values.searcher.resources }}
   {{- $searcherPodSize := .Values.searcher.podSize }}
   {{- $_ := set $sizingDefaults "searcher" (index $sizingMap $searcherPodSize).config.searcher }}
+{{- end }}
+{{- if eq $indexingMode "dedicated" }}
+  {{- $imageTag := .Values.image.tag | default .Chart.AppVersion | toString }}
+  {{- /* Older images reject the dedicated ingest_api keys, which crash-loops every node. Non-semver tags and digests are not checked. */}}
+  {{- if and (not .Values.image.digest) (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$" $imageTag) (semverCompare "<0.1.38-0" $imageTag) }}
+    {{- fail (printf "indexer.indexingMode 'dedicated' requires image v0.1.38 or newer, got '%s'" $imageTag) }}
+  {{- end }}
+  {{- $_ := set $sizingDefaults "ingest_api" (merge (dict) ($sizingDefaults.ingest_api | default dict) (.Files.Get "indexing-modes.yaml" | fromYaml).dedicated.ingest_api) }}
 {{- end }}
 {{- $config := merge (dict) (.Values.config | default dict) $sizingDefaults }}
 
