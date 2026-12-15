@@ -62,7 +62,14 @@ function findPreviousTag(tags, chartName, version) {
   return best ? best.tag : null;
 }
 
-// CHANGELOG.md sections for versions in (previous, current], in file order.
+// Operator release-candidate bumps made by the release automation, e.g. "Update Datadog
+// Operator chart for 1.32.0-rc.3." or "[datadog-crds] Update for operator v1.32.0-rc.3".
+function isReleaseCandidateBump(text) {
+  return /^(\[[^\]]*\]\s*)*(update|bump)\b.*\bv?\d+\.\d+\.\d+-rc\.?\d+\b/i.test(text.trim());
+}
+
+// CHANGELOG.md sections for versions in (previous, current], in file order, without
+// release-candidate bump bullets. Sections left empty are dropped.
 function changelogSections(changelog, previousVersion, currentVersion) {
   const previous = parseVersion(previousVersion);
   const current = parseVersion(currentVersion);
@@ -80,7 +87,12 @@ function changelogSections(changelog, previousVersion, currentVersion) {
     }
   }
   return sections
-    .map(({ heading, lines }) => `### ${heading}\n\n${lines.join('\n').trim()}`.trim())
+    .map(({ heading, lines }) => ({
+      heading,
+      text: lines.filter(line => !(line.startsWith('* ') && isReleaseCandidateBump(line.slice(2)))).join('\n').trim(),
+    }))
+    .filter(({ text }) => text)
+    .map(({ heading, text }) => `### ${heading}\n\n${text}`)
     .join('\n\n');
 }
 
@@ -94,8 +106,9 @@ function pullNumbersFromSubjects(subjects) {
   return numbers;
 }
 
-// Keep only the bullets of GitHub's generated notes that link to one of the given PRs,
-// dropping headings left empty, but keep the "Full Changelog" compare link.
+// Keep only the bullets of GitHub's generated notes that link to one of the given PRs
+// and aren't release-candidate bumps, dropping headings left empty, but keep the
+// "Full Changelog" compare link.
 function filterGeneratedNotes(notes, pullNumbers) {
   const blocks = [];
   let block = { heading: null, lines: [] };
@@ -118,7 +131,8 @@ function filterGeneratedNotes(notes, pullNumbers) {
         fullChangelog = line;
       } else if (line.startsWith('* ')) {
         const m = line.match(/\/pull\/(\d+)\s*$/);
-        if (m && pullNumbers.has(Number(m[1]))) kept.push(line);
+        const title = line.slice(2).replace(/ by @\S+ in \S+\s*$/, '');
+        if (m && pullNumbers.has(Number(m[1])) && !isReleaseCandidateBump(title)) kept.push(line);
       }
     }
     if (heading && kept.length > 0) out.push(`${heading}\n${kept.join('\n')}`);
@@ -221,6 +235,7 @@ async function updateReleaseNotes({ github, context, core, changedCharts }) {
 
 module.exports = {
   compareVersions,
+  isReleaseCandidateBump,
   findPreviousTag,
   changelogSections,
   pullNumbersFromSubjects,

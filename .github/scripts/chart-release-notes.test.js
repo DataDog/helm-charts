@@ -10,6 +10,7 @@ const { execFileSync } = require('node:child_process');
 const { parseVersion } = require('./chart-version-utils');
 const {
   compareVersions,
+  isReleaseCandidateBump,
   findPreviousTag,
   changelogSections,
   pullNumbersFromSubjects,
@@ -44,6 +45,34 @@ test('compareVersions: pre-release numbers compare numerically', () => {
 test('compareVersions: ignores v prefix', () => {
   assert.equal(cmp('v0.3.3', '0.3.2'), 1);
   assert.equal(cmp('v0.3.2', '0.3.2'), 0);
+});
+
+// ---------------------------------------------------------------------------
+// isReleaseCandidateBump
+// ---------------------------------------------------------------------------
+
+test('isReleaseCandidateBump: release automation wording', () => {
+  for (const text of [
+    'Update Datadog Operator chart for 1.32.0-rc.3.',
+    'Update Datadog Operator image tag to 1.26.0-rc.1.',
+    'Update CRDs from Datadog Operator v1.32.0-rc.1 release candidate tag.',
+    'Bump Operator image tag to 1.33.0-rc.1.',
+    '[datadog-operator] Update for operator v1.32.0-rc.3',
+    '[datadog/datadog-crds] Update from operator 1.20.0-rc1',
+  ]) {
+    assert.equal(isReleaseCandidateBump(text), true, text);
+  }
+});
+
+test('isReleaseCandidateBump: final bumps and contributions are kept', () => {
+  for (const text of [
+    'Update Datadog Operator chart for 1.32.0.',
+    '[datadog-operator] Update for operator v1.32.0',
+    'Add `statePolling.enabled` on Operator 1.33.0-rc.1 and later.',
+    'feat(datadog-operator): enable Linux ADP default for all sites',
+  ]) {
+    assert.equal(isReleaseCandidateBump(text), false, text);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -105,6 +134,10 @@ const operatorChangelog = `# Changelog
 
 * feat(datadog-operator): enable Linux ADP default for all sites.
 
+## 2.33.0-dev.3
+
+* Update Datadog Operator chart for 1.32.0-rc.4.
+
 ## 2.33.0-dev.1
 
 Re-applies the \`2.32.0-dev.*\` changes:
@@ -134,13 +167,16 @@ test('changelogSections: stable release rolls up its dev sections', () => {
 
 Re-applies the \`2.32.0-dev.*\` changes:
 
-* Update Datadog Operator chart for 1.32.0-rc.2.
 * Remove duplicate rule.`);
 });
 
 test('changelogSections: dev release only gets its own section', () => {
-  assert.equal(changelogSections(operatorChangelog, '2.33.0', '2.34.0-dev.1'),
-    '### 2.34.0-dev.1\n\n* Update Datadog Operator chart for 1.33.0-rc.1.');
+  assert.equal(changelogSections(operatorChangelog, '2.33.0-dev.3', '2.33.0-dev.4'),
+    '### 2.33.0-dev.4\n\n* feat(datadog-operator): enable Linux ADP default for all sites.');
+});
+
+test('changelogSections: a section with only a release-candidate bump is dropped', () => {
+  assert.equal(changelogSections(operatorChangelog, '2.33.0', '2.34.0-dev.1'), '');
 });
 
 test('changelogSections: unparseable headings end a section and are skipped', () => {
@@ -173,6 +209,7 @@ test('pullNumbersFromSubjects: squash and merge commits', () => {
 const generated = `## What's Changed
 * chore(datadog-operator): re-apply by @a in https://github.com/DataDog/helm-charts/pull/3054
 * [datadog] Unrelated by @b in https://github.com/DataDog/helm-charts/pull/3050
+* [datadog-operator] Update for operator v1.32.0-rc.4 by @bot in https://github.com/DataDog/helm-charts/pull/3075
 * [datadog-operator] Update for operator v1.32.0 by @bot in https://github.com/DataDog/helm-charts/pull/3094
 
 ## New Contributors
@@ -181,7 +218,7 @@ const generated = `## What's Changed
 **Full Changelog**: https://github.com/DataDog/helm-charts/compare/datadog-operator-2.32.0...datadog-operator-2.33.0`;
 
 test('filterGeneratedNotes: keeps only the chart PRs and the compare link', () => {
-  assert.equal(filterGeneratedNotes(generated, new Set([3054, 3094])), `## What's Changed
+  assert.equal(filterGeneratedNotes(generated, new Set([3054, 3075, 3094])), `## What's Changed
 * chore(datadog-operator): re-apply by @a in https://github.com/DataDog/helm-charts/pull/3054
 * [datadog-operator] Update for operator v1.32.0 by @bot in https://github.com/DataDog/helm-charts/pull/3094
 
