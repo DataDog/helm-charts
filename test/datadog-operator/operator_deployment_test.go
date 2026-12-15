@@ -774,6 +774,21 @@ func Test_operator_chart_workloadIdentity_requiresOrgUUID(t *testing.T) {
 	assert.ErrorContains(t, err, "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true")
 }
 
+func Test_operator_chart_workloadIdentity_rejectsBlankOrgUUID(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"image.tag":                "1.34.0",
+			"workloadIdentity.enabled": "true",
+			"workloadIdentity.orgUUID": "  ",
+		},
+	})
+	assert.ErrorContains(t, err, "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true")
+}
+
 func verifyDeployment(t *testing.T, manifest string) {
 	var deployment appsv1.Deployment
 	common.Unmarshal(t, manifest, &deployment)

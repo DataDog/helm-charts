@@ -150,7 +150,7 @@ spec:
             {{- if eq (include "workload-identity-enabled" .) "true" }}
             {{- if ne (include "env-sets" (list . "DD_DELEGATED_AUTH_ORG_UUID")) "true" }}
             - name: DD_DELEGATED_AUTH_ORG_UUID
-              value: {{ .Values.workloadIdentity.orgUUID | quote }}
+              value: {{ .Values.workloadIdentity.orgUUID | toString | trim | quote }}
             {{- end }}
             {{- if and .Values.workloadIdentity.aws .Values.workloadIdentity.aws.region (ne (include "env-sets" (list . "DD_DELEGATED_AUTH_AWS_REGION")) "true") }}
             - name: DD_DELEGATED_AUTH_AWS_REGION

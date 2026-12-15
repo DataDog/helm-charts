@@ -255,7 +255,7 @@ render when orgUUID is missing.
 {{- define "workload-identity-requested" -}}
 {{- $wi := .Values.workloadIdentity | default dict -}}
 {{- if $wi.enabled -}}
-{{- if not $wi.orgUUID -}}
+{{- if not (trim (toString ($wi.orgUUID | default ""))) -}}
 {{- fail "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true" -}}
 {{- end -}}
 true
