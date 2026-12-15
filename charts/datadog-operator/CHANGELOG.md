@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0-dev.5
+
+* Update Datadog Operator chart for 1.33.0-rc.3.
+
 ## 2.34.0-dev.4
 
 * Add `secretBackend.type` and `secretBackend.config` to configure the Operator's embedded secret-generic-connector on Operator 1.32.0+, and `secretBackend.allowedNamespaces` and `secretBackend.resourceReferences.enabled` to configure secret references in resources on Operator 1.34.0+.
