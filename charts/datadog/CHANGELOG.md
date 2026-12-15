@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.285.1
+
+* Run the Agent container unconfined under AppArmor only for the mount scan of container images, which needs it: with `agents.podSecurity.apparmor.enabled`, `datadog.sbom.containerImage.uncompressedLayersSupport` true and `overlayFSDirectScan` false, on an Agent before 7.87.0 or an image with `agents.image.doNotCheckTag`. The in-place scan of Agent 7.87.0 and later, and the `overlayFSDirectScan` scan of earlier Agents, read the runtime storage under the default profile. Render the runtime storage volumes and set `DD_SBOM_CONTAINER_IMAGE_OVERLAYFS_DIRECT_SCAN` when `overlayFSDirectScan` is set without `uncompressedLayersSupport`. That combination rendered the mounts without their volumes, which the API rejects. The `SYS_ADMIN` capability serves the in-place scan from Agent 7.88.0, which uses it to find the directories that a later image layer replaced in containerd images. The 3.283.1 entry said Agent 7.87.0 does.
+
 ## 3.285.0
 
 * Apply `agents.containers.agentDataPlane.securityContext` to the `agent-data-plane` container again. It stopped being rendered in 3.163.0, so the container ran without the documented default of `readOnlyRootFilesystem: true`, unlike the other Agent containers, and overrides had no effect.

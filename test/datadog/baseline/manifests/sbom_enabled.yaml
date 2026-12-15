@@ -2230,8 +2230,6 @@ spec:
             timeoutSeconds: 5
           resources: {}
           securityContext:
-            appArmorProfile:
-              type: Unconfined
             readOnlyRootFilesystem: true
           startupProbe:
             failureThreshold: 6
