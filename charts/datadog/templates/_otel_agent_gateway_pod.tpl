@@ -162,6 +162,9 @@
             value: "kubernetes"
           - name: DD_OTELCOLLECTOR_GATEWAY_MODE
             value: "true"
+          # Fleet Automation gateway topology: the Service fronting this Gateway.
+          - name: DD_OTELCOLLECTOR_GATEWAY_SERVICE
+            value: {{ include "otel-agent-gateway.topologyService" . | quote }}
           - name: DD_OTEL_STANDALONE
             value: "false"
           - name: DD_HOSTNAME

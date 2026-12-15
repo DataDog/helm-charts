@@ -733,6 +733,14 @@ Return true if k8s_attributes (or deprecated k8sattributes) processor RBAC rules
 
 
 {{/*
+Return the OTel Agent Gateway Service as "namespace/service", the value the OTel Agent DaemonSet reports as its
+gateway destination and the Gateway as its gateway service, for the Fleet Automation gateway topology.
+*/}}
+{{- define "otel-agent-gateway.topologyService" -}}
+{{ .Release.Namespace }}/{{ template "datadog.fullname" . }}-otel-agent-gateway
+{{- end -}}
+
+{{/*
 Return true if k8s_attributes (or deprecated k8sattributes) processor RBAC rules should be added to the OTel Agent ClusterRole in Gateway
 */}}
 {{- define "should-add-otel-agent-gateway-k8sattributes-rules" -}}

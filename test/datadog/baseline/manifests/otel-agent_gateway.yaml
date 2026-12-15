@@ -2097,6 +2097,8 @@ spec:
               value: health_check,zpages,pprof,ddflare,datadog,cumulativetodelta
             - name: DD_OTELCOLLECTOR_GATEWAY_DAEMONSET
               value: "true"
+            - name: DD_OTELCOLLECTOR_GATEWAY_DESTINATION
+              value: datadog-agent/datadog-otel-agent-gateway
             - name: DD_LOG_LEVEL
               value: INFO
           image: registry.datadoghq.com/ddot-collector:7.78.0
@@ -2499,6 +2501,8 @@ spec:
               value: kubernetes
             - name: DD_OTELCOLLECTOR_GATEWAY_MODE
               value: "true"
+            - name: DD_OTELCOLLECTOR_GATEWAY_SERVICE
+              value: datadog-agent/datadog-otel-agent-gateway
             - name: DD_OTEL_STANDALONE
               value: "false"
             - name: DD_HOSTNAME
