@@ -231,3 +231,43 @@ Return "true" if .Values.env already sets DD_STATE_POLLING_ENABLED.
 {{- end -}}
 {{- $found -}}
 {{- end -}}
+
+{{/*
+Return "true" if .Values.env already sets the env var named by the second argument.
+*/}}
+{{- define "env-sets" -}}
+{{- $root := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $found := false -}}
+{{- range $root.Values.env -}}
+{{- if eq .name $name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- $found -}}
+{{- end -}}
+
+{{/*
+Return "true" if workloadIdentity.enabled is set. Tolerates a missing
+workloadIdentity key (for example, `helm upgrade --reuse-values`). Fails the
+render when orgUUID is missing.
+*/}}
+{{- define "workload-identity-requested" -}}
+{{- $wi := .Values.workloadIdentity | default dict -}}
+{{- if $wi.enabled -}}
+{{- if not $wi.orgUUID -}}
+{{- fail "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true" -}}
+{{- end -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" if the Operator authenticates its API calls with workload
+identity: requested, and supported by the image (Operator 1.34.0+).
+*/}}
+{{- define "workload-identity-enabled" -}}
+{{- and (eq (include "workload-identity-requested" .) "true") (semverCompare ">=1.34.0-0" (include "check-image-tag" .)) -}}
+{{- end -}}

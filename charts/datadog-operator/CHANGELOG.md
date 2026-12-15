@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0-dev.5
+
+* Add `workloadIdentity.enabled`, `workloadIdentity.orgUUID`, and `workloadIdentity.aws.region` to authenticate the Operator's Datadog API calls with its AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, on Operator 1.34.0+. When enabled, NOTES.txt no longer reports a missing `appKey`.
+
 ## 2.34.0-dev.4
 
 * Add `secretBackend.type` and `secretBackend.config` to configure the Operator's embedded secret-generic-connector on Operator 1.32.0+, and `secretBackend.allowedNamespaces` and `secretBackend.resourceReferences.enabled` to configure secret references in resources on Operator 1.34.0+.
