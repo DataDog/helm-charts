@@ -2121,19 +2121,35 @@ Create RBACs for custom resources
 {{- end -}}
 
 {{/*
-  Return true if the Agent needs DD_SBOM_CONTAINER_IMAGE_USE_MOUNT to scan the
-  images of the containerd snapshotter. Agent 7.87.0 and later scan container
-  images in place by default. Custom images (agents.image.doNotCheckTag) count
-  as older: they get the variable, which Agent 7.87.0 and later ignore with a
-  warning, where the other guess would stop the mount scan of an older Agent.
+  Return true if the Agent scans container images through a mount, which needs
+  DD_SBOM_CONTAINER_IMAGE_USE_MOUNT and the unconfined AppArmor profile. Agents
+  before 7.87.0 do with uncompressedLayersSupport and without
+  overlayFSDirectScan. Agent 7.87.0 and later scan in place by default. Custom
+  images (agents.image.doNotCheckTag) count as older: they get the variable,
+  which Agent 7.87.0 and later ignore with a warning, where the other guess
+  would stop the mount scan of an older Agent.
 */}}
 {{- define "should-set-sbom-container-image-use-mount" -}}
-  {{- if .Values.agents.image.doNotCheckTag -}}
+  {{- if not (and (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan)) -}}
+    false
+  {{- else if .Values.agents.image.doNotCheckTag -}}
     true
   {{- else if semverCompare ">=7.87.0-0" (include "get-agent-version" .) -}}
     false
   {{- else -}}
     true
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the Agent container mounts the container runtime storage to
+  scan container images.
+*/}}
+{{- define "should-mount-sbom-container-image-storage" -}}
+  {{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") (or .Values.datadog.sbom.containerImage.uncompressedLayersSupport .Values.datadog.sbom.containerImage.overlayFSDirectScan) -}}
+    true
+  {{- else -}}
+    false
   {{- end -}}
 {{- end -}}
 

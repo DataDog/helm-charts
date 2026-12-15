@@ -1,0 +1,17 @@
+# Presets for `indexer.indexingMode`. These settings are coupled and tuned together; override
+# individual keys through `config.ingest_api` or `control_plane.extraEnv` rather than editing them here.
+dedicated:
+  ingest_api:
+    shard_throughput_limit: 24MiB
+    shard_burst_limit: 1000GiB
+    shard_scale_up_factor: 1.2
+    shard_scale_up_short_term_ratio: 0.9
+    shard_scale_up_long_term_ratio: 0.75
+    shard_scale_down_ratio: 0.6
+    shard_scale_down_step: 5
+    shard_scale_down_interval: 30s
+  env:
+    control_plane:
+      QW_DEFAULT_LOAD_PER_SHARD: "3200"
+      QW_ENABLE_LOCAL_SINGLE_SHARD_PIPELINES: "true"
+      QW_ENABLE_CLUSTER_PIPELINE_CAP: "true"
