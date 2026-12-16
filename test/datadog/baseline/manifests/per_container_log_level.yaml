@@ -2108,6 +2108,12 @@ spec:
               value: "true"
             - name: DD_LOG_LEVEL
               value: info
+            - name: DD_REMOTE_AGENT_REGISTRY_ENABLED
+              value: "true"
+            - name: DD_DATA_PLANE_ENABLED
+              value: "true"
+            - name: DD_DATA_PLANE_DOGSTATSD_ENABLED
+              value: "true"
             - name: DD_DOGSTATSD_PORT
               value: "8125"
             - name: DD_DOGSTATSD_NON_LOCAL_TRAFFIC
@@ -2201,10 +2207,7 @@ spec:
             successThreshold: 1
             timeoutSeconds: 5
           name: agent
-          ports:
-            - containerPort: 8125
-              name: dogstatsdport
-              protocol: UDP
+          ports: null
           readinessProbe:
             failureThreshold: 6
             httpGet:
@@ -2639,6 +2642,104 @@ spec:
               name: sysprobe-config
               readOnly: true
               subPath: system-probe.yaml
+        - command:
+            - agent-data-plane
+            - --config
+            - /etc/datadog-agent/datadog.yaml
+            - run
+          env:
+            - name: DD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: api-key
+                  name: datadog-secret
+            - name: DD_REMOTE_CONFIGURATION_ENABLED
+              value: "true"
+            - name: DD_AUTH_TOKEN_FILE_PATH
+              value: /etc/datadog-agent/auth/token
+            - name: KUBERNETES
+              value: "yes"
+            - name: DD_CSI_ENABLED
+              value: "false"
+            - name: DD_LANGUAGE_DETECTION_ENABLED
+              value: "false"
+            - name: DD_LANGUAGE_DETECTION_REPORTING_ENABLED
+              value: "false"
+            - name: DD_KUBERNETES_KUBELET_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_KUBELET_USE_API_SERVER
+              value: "false"
+            - name: DD_KUBERNETES_USE_ENDPOINT_SLICES
+              value: "true"
+            - name: DD_OTLP_CONFIG_LOGS_ENABLED
+              value: "false"
+            - name: DD_LOG_LEVEL
+              value: INFO
+            - name: DD_DATA_PLANE_REMOTE_AGENT_ENABLED
+              value: "true"
+            - name: DD_DATA_PLANE_USE_NEW_CONFIG_STREAM_ENDPOINT
+              value: "true"
+            - name: DD_DATA_PLANE_API_LISTEN_ADDRESS
+              value: tcp://0.0.0.0:5100
+            - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
+              value: tcp://0.0.0.0:5101
+          image: registry.datadoghq.com/agent:7.85.0
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 12
+            httpGet:
+              path: /live
+              port: 5100
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 5
+          name: agent-data-plane
+          ports:
+            - containerPort: 8125
+              name: dogstatsdport
+              protocol: UDP
+          readinessProbe:
+            failureThreshold: 12
+            httpGet:
+              path: /ready
+              port: 5100
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 5
+          resources: {}
+          securityContext:
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmpdir
+              readOnly: false
+            - mountPath: /etc/datadog-agent
+              name: config
+              readOnly: false
+            - mountPath: /etc/datadog-agent/auth
+              name: auth-token
+              readOnly: false
+            - mountPath: /host/var/run
+              mountPropagation: None
+              name: runtimesocketdir
+              readOnly: true
+            - mountPath: /var/run/datadog
+              name: dsdsocket
+              readOnly: false
+            - mountPath: /host/proc
+              mountPropagation: None
+              name: procdir
+              readOnly: true
+            - mountPath: /host/sys/fs/cgroup
+              mountPropagation: None
+              name: cgroups
+              readOnly: true
       hostPID: true
       initContainers:
         - args:

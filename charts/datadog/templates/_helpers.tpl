@@ -574,13 +574,91 @@ host-profiler-{{ include "ddot-ebpf-image" . | sha256sum | trunc 8 }}{{- if .Val
 {{- end -}}
 
 {{/*
+Return the value the agent container gets for an environment variable from the chart values, or `__unset__`.
+
+The last definition in the agent container's env wins. With `common` true, `datadog.env` and `datadog.envDict` are
+considered first; they come before the chart's own variables in the agent container, so pass false for variables the
+chart sets itself. `agents.containers.agent.env` and `agents.containers.agent.envDict` come last.
+Usage: include "agent-env-value-in-values" (dict "root" . "name" "DD_FOO" "common" true)
+*/}}
+{{- define "agent-env-value-in-values" -}}
+{{- $name := .name -}}
+{{- $values := .root.Values -}}
+{{- $value := "__unset__" -}}
+{{- if .common -}}
+{{- range $values.datadog.env -}}
+{{- if eq .name $name -}}{{- $value = toString .value -}}{{- end -}}
+{{- end -}}
+{{- if hasKey $values.datadog.envDict $name -}}{{- $value = toString (get $values.datadog.envDict $name) -}}{{- end -}}
+{{- end -}}
+{{- range $values.agents.containers.agent.env -}}
+{{- if eq .name $name -}}{{- $value = toString .value -}}{{- end -}}
+{{- end -}}
+{{- if hasKey $values.agents.containers.agent.envDict $name -}}{{- $value = toString (get $values.agents.containers.agent.envDict $name) -}}{{- end -}}
+{{- $value -}}
+{{- end -}}
+
+{{/*
+Return true if the chart values turn off DogStatsD in the core Agent or ADP's DogStatsD pipeline.
+
+With `use_dogstatsd: false`, the Agent forces `data_plane.dogstatsd.enabled` to false, which leaves Agent Data Plane
+with no pipeline: it exits and crash-loops. `DD_DATA_PLANE_ENABLED` or `DD_DATA_PLANE_DOGSTATSD_ENABLED` set to false
+in the agent container's own env overrides the chart's values for them, with the same result. Environment variables
+take precedence over `datadog.yaml`, and `agents.customAgentConfig` only reaches the Agent with `agents.useConfigMap`.
+Values from `envFrom` or other config sources can't be seen here.
+*/}}
+{{- define "data-plane-dogstatsd-disabled-in-values" -}}
+{{- $falsy := list "false" "f" "0" -}}
+{{- $useDogstatsd := include "agent-env-value-in-values" (dict "root" . "name" "DD_USE_DOGSTATSD" "common" true) -}}
+{{- if and (eq $useDogstatsd "__unset__") .Values.agents.useConfigMap .Values.agents.customAgentConfig (hasKey .Values.agents.customAgentConfig "use_dogstatsd") -}}
+{{- $useDogstatsd = toString .Values.agents.customAgentConfig.use_dogstatsd -}}
+{{- end -}}
+{{- $dataPlane := include "agent-env-value-in-values" (dict "root" . "name" "DD_DATA_PLANE_ENABLED" "common" false) -}}
+{{- $dataPlaneDogstatsd := include "agent-env-value-in-values" (dict "root" . "name" "DD_DATA_PLANE_DOGSTATSD_ENABLED" "common" false) -}}
+{{- if or (has (lower $useDogstatsd) $falsy) (has (lower $dataPlane) $falsy) (has (lower $dataPlaneDogstatsd) $falsy) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Data Plane feature is enabled, resolving the default when datadog.dataPlane.enabled is omitted.
+
+An explicit true/false always wins. When omitted, the Data Plane is enabled by default on Linux for Agent 7.84.0
+or later, mirroring the Datadog Operator's Linux Agent Data Plane default. The default stays off when the Agent
+version can't be determined (`agents.image.doNotCheckTag`, `agents.image.digest`, or a non-semver tag), when no data
+pipeline is enabled (including DogStatsD turned off in the core Agent or ADP through the chart values), on GKE
+Autopilot clusters without WorkloadAllowlist support, and on GKE Autopilot with `agents.useConfigMap` (the
+WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the agent-data-plane container).
+*/}}
+{{- define "data-plane-enabled" -}}
+{{- if not (eq .Values.datadog.dataPlane.enabled nil) -}}
+{{- if .Values.datadog.dataPlane.enabled -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- else if and (eq .Values.targetSystem "linux") (not .Values.agents.image.doNotCheckTag) (not .Values.agents.image.digest) .Values.datadog.dataPlane.dogstatsd.enabled (ne (include "data-plane-dogstatsd-disabled-in-values" .) "true") (not (and .Values.providers.gke.autopilot (eq (include "gke-autopilot-workloadallowlists-enabled" .) "false"))) (not (and .Values.providers.gke.autopilot .Values.agents.useConfigMap)) -}}
+{{- $version := include "get-agent-version" . -}}
+{{- if and (regexMatch "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([-.+][0-9A-Za-z.-]+)?$" $version) (semverCompare ">=7.84.0-0" $version) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if Agent Data Plane needs to be deployed
 
 This considers both whether or not the Data Plane feature is enabled and whether or not there's at least one
 data pipeline enabled
 */}}
 {{- define "should-enable-data-plane" -}}
-{{- if and .Values.datadog.dataPlane.enabled  (not .Values.providers.gke.gdc) -}}
+{{- if and (eq (include "data-plane-enabled" .) "true") (not .Values.providers.gke.gdc) -}}
 {{- if and (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.74.0" (include "get-agent-version" .)) -}}
 {{- fail "Agent Data Plane requires Datadog Agent 7.74 or newer." -}}
 {{- end -}}
