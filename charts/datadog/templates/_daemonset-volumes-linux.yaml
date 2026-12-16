@@ -196,7 +196,7 @@
     path: /
   name: hostroot
 {{- end }}
-{{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport }}
+{{- if eq (include "should-mount-sbom-container-image-storage" .) "true" }}
 - hostPath:
     path: /var/lib/containerd
   name: host-containerd-dir

@@ -21,7 +21,7 @@ spec:
     {{- toYaml .Values.indexer.autoscaling.metrics | nindent 4 }}
   {{- if .Values.indexer.autoscaling.behavior }}
   behavior:
-    {{- toYaml .Values.indexer.autoscaling.behavior | nindent 4 }}
+    {{- include "quickwit.hpaBehavior" (dict "behavior" .Values.indexer.autoscaling.behavior "context" .) | nindent 4 }}
   {{- end }}
 {{- end }}
 {{- if .Values.searcher.autoscaling.enabled }}
@@ -48,7 +48,7 @@ spec:
     {{- toYaml .Values.searcher.autoscaling.metrics | nindent 4 }}
   {{- if .Values.searcher.autoscaling.behavior }}
   behavior:
-    {{- toYaml .Values.searcher.autoscaling.behavior | nindent 4 }}
+    {{- include "quickwit.hpaBehavior" (dict "behavior" .Values.searcher.autoscaling.behavior "context" .) | nindent 4 }}
   {{- end }}
 {{- end }}
 {{- if and .Values.enableStandaloneCompactors .Values.compactor.autoscaling.enabled }}
@@ -75,6 +75,6 @@ spec:
     {{- toYaml .Values.compactor.autoscaling.metrics | nindent 4 }}
   {{- if .Values.compactor.autoscaling.behavior }}
   behavior:
-    {{- toYaml .Values.compactor.autoscaling.behavior | nindent 4 }}
+    {{- include "quickwit.hpaBehavior" (dict "behavior" .Values.compactor.autoscaling.behavior "context" .) | nindent 4 }}
   {{- end }}
 {{- end }}
