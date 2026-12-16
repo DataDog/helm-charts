@@ -33,6 +33,20 @@
       "depNameTemplate": "kubernetes-csi/node-driver-registrar",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Datadog CSI driver image tag",
+      "managerFilePatterns": [
+        "/^charts/datadog-csi-driver/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "  # image\\.tag --[^\\n]*\\n  tag: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\n"
+      ],
+      "depNameTemplate": "DataDog/datadog-csi-driver",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.*)$",
+      "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
@@ -71,6 +85,22 @@
       "automerge": false,
       "prBodyNotes": [
         "Bumps the CSI node-driver-registrar sidecar image for `charts/datadog-csi-driver`. Remember to bump the chart `version`, regenerate the README (`helm-docs`), and add a CHANGELOG entry. Review the upstream release notes before merging; this PR is not auto-merged."
+      ]
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["github-tags"],
+      "matchPackageNames": ["DataDog/datadog-csi-driver"],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
+      "ignoreUnstable": true,
+      "minimumReleaseAge": "1 day",
+      "groupName": "Datadog CSI driver",
+      "groupSlug": "datadog-csi-driver",
+      "branchTopic": "datadog-csi-driver",
+      "rebaseWhen": "behind-base-branch",
+      "automerge": false,
+      "prBodyNotes": [
+        "Bumps the Datadog CSI driver image tag for `charts/datadog-csi-driver`. Remember to bump the chart `version`, regenerate the README (`helm-docs`), and add a CHANGELOG entry. Review the upstream release notes before merging; this PR is not auto-merged."
       ]
     }
   ]
