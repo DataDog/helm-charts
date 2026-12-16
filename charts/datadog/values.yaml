@@ -74,7 +74,7 @@ datadog:
   ## Workload Identity Federation: Agents exchange a Kubernetes service account token for intake keys instead of using an API key.
   ## Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+, Linux nodes (not GKE Autopilot or GDC), and the cluster's service account issuer registered with Datadog.
   workloadIdentity:
-    # datadog.workloadIdentity.enabled -- Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token instead of `datadog.apiKey`. The chart keeps the API key Secret while `datadog.apiKey` is set, so you can roll back by turning this off.
+    # datadog.workloadIdentity.enabled -- Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token. If an API key is also configured, the Agents use it until their first token exchange succeeds; remove it once workload identity is active everywhere.
     enabled: false
 
     # datadog.workloadIdentity.orgUUID -- UUID of the Datadog organization to authenticate to. The token audience is `datadog/<orgUUID>`.

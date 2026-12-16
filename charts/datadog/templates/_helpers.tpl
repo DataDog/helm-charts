@@ -796,7 +796,7 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
 {{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (eq (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
-{{- /* Workload identity keeps the API key Secret only while datadog.apiKey is set, so turning it off is a safe rollback. */ -}}
+{{- /* Under workload identity, the API key is optional: when set, the Agents use it until their first token exchange succeeds. */ -}}
 {{- define "datadog.apiKeySecretExists" -}}
 {{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (ne (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
 {{- end -}}
@@ -830,25 +830,32 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
   value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | quote }}
 {{- end -}}
 
-{{/*
-Return the API key env var, or the workload identity env vars that replace it.
-*/}}
-{{- define "datadog.credentials-env" -}}
-{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
-{{ include "datadog.workloadIdentity.env" . }}
-{{- else -}}
+{{- define "datadog.apiKeyEnv" -}}
 - name: DD_API_KEY
   valueFrom:
     secretKeyRef:
       name: {{ template "datadog.apiSecretName" . }}
       key: api-key
 {{- end -}}
+
+{{- define "datadog.credentials-env" -}}
+{{- $env := list -}}
+{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
+{{- $env = append $env (include "datadog.workloadIdentity.env" .) -}}
+{{- end -}}
+{{- if eq (include "datadog.apiKeySecretExists" .) "true" -}}
+{{- $env = append $env (include "datadog.apiKeyEnv" .) -}}
+{{- end -}}
+{{- join "\n" $env -}}
 {{- end -}}
 
 {{- define "check-workload-identity" -}}
 {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
 {{- if not .Values.datadog.workloadIdentity.orgUUID -}}
 {{- fail "datadog.workloadIdentity.enabled requires datadog.workloadIdentity.orgUUID." -}}
+{{- end -}}
+{{- if not (regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" (toString .Values.datadog.workloadIdentity.orgUUID)) -}}
+{{- fail "datadog.workloadIdentity.orgUUID must be a UUID." -}}
 {{- end -}}
 {{- if ne .Values.targetSystem "linux" -}}
 {{- fail "datadog.workloadIdentity is only supported on Linux nodes." -}}

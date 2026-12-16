@@ -16,6 +16,13 @@ const (
 	wifTokenFile = "/var/run/secrets/datadoghq.com/workload-identity/token"
 )
 
+// These containers don't run delegated auth, so they must not get the token.
+var wifNoTokenContainers = map[string]bool{
+	"system-probe":     true,
+	"agent-data-plane": true,
+	"host-profiler":    true,
+}
+
 func wifOverrides(extra map[string]string) map[string]string {
 	overrides := map[string]string{
 		"datadog.workloadIdentity.enabled": "true",
@@ -52,7 +59,7 @@ func wifPodSpec(t *testing.T, template string, overrides map[string]string) core
 	return workload.Spec.Template.Spec
 }
 
-func assertWIFPod(t *testing.T, spec corev1.PodSpec) {
+func assertWIFPod(t *testing.T, spec corev1.PodSpec, wantAPIKeySecret string) {
 	t.Helper()
 	var token *corev1.ServiceAccountTokenProjection
 	for _, v := range spec.Volumes {
@@ -74,8 +81,14 @@ func assertWIFPod(t *testing.T, spec corev1.PodSpec) {
 			continue
 		}
 		t.Run(c.Name, func(t *testing.T) {
-			_, hasKey := findEnvVar(c.Env, DDApiKey)
-			assert.False(t, hasKey, "DD_API_KEY must not be set in workload identity mode")
+			key, hasKey := findEnvVar(c.Env, DDApiKey)
+			if wantAPIKeySecret == "" {
+				assert.False(t, hasKey, "DD_API_KEY must not be set without an API key")
+			} else if assert.True(t, hasKey, "DD_API_KEY must be kept as a fallback") {
+				require.NotNil(t, key.ValueFrom)
+				require.NotNil(t, key.ValueFrom.SecretKeyRef)
+				assert.Equal(t, wantAPIKeySecret, key.ValueFrom.SecretKeyRef.Name)
+			}
 			for name, want := range map[string]string{
 				"DD_DELEGATED_AUTH_PROVIDER":              "oidc",
 				"DD_DELEGATED_AUTH_ORG_UUID":              wifOrgUUID,
@@ -95,7 +108,7 @@ func assertWIFPod(t *testing.T, spec corev1.PodSpec) {
 					assert.Equal(t, "/var/run/secrets/datadoghq.com/workload-identity", m.MountPath)
 				}
 			}
-			assert.True(t, mounted, "expected the token volume to be mounted")
+			assert.Equal(t, !wifNoTokenContainers[c.Name], mounted, "token volume mount")
 		})
 	}
 }
@@ -106,10 +119,11 @@ func Test_workloadIdentityPods(t *testing.T) {
 		"datadog.securityAgent.runtime.enabled":    "true",
 		"datadog.securityAgent.compliance.enabled": "true",
 		"datadog.networkMonitoring.enabled":        "true",
+		"datadog.hostProfiler.enabled":             "true",
 	}
 	for _, template := range []string{"daemonset", "cluster-agent-deployment", "agent-clusterchecks-deployment"} {
 		t.Run(template, func(t *testing.T) {
-			assertWIFPod(t, wifPodSpec(t, template, wifOverrides(extra)))
+			assertWIFPod(t, wifPodSpec(t, template, wifOverrides(extra)), "")
 		})
 	}
 }
@@ -123,7 +137,7 @@ func Test_workloadIdentitySkipsAPIKeySecret(t *testing.T) {
 	}
 }
 
-func Test_workloadIdentityKeepsAPIKeySecretForRollback(t *testing.T) {
+func Test_workloadIdentityKeepsAPIKeyAsFallback(t *testing.T) {
 	overrides := wifOverrides(map[string]string{"datadog.apiKey": "0123456789abcdef0123456789abcdef"})
 	manifest, err := renderWIF(t, "secret-api-key", overrides)
 	require.NoError(t, err)
@@ -132,9 +146,13 @@ func Test_workloadIdentityKeepsAPIKeySecretForRollback(t *testing.T) {
 	assert.Equal(t, "datadog", secret.Name)
 	assert.Contains(t, secret.Data, "api-key")
 
+	existing := wifOverrides(map[string]string{"datadog.apiKeyExistingSecret": "my-api-key"})
 	for _, template := range []string{"daemonset", "cluster-agent-deployment", "agent-clusterchecks-deployment"} {
-		t.Run(template, func(t *testing.T) {
-			assertWIFPod(t, wifPodSpec(t, template, overrides))
+		t.Run(template+"/datadog.apiKey", func(t *testing.T) {
+			assertWIFPod(t, wifPodSpec(t, template, overrides), "datadog")
+		})
+		t.Run(template+"/apiKeyExistingSecret", func(t *testing.T) {
+			assertWIFPod(t, wifPodSpec(t, template, existing), "my-api-key")
 		})
 	}
 }
@@ -180,6 +198,7 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 		wantErr  string
 	}{
 		{"missing org UUID", "daemonset", map[string]string{"datadog.workloadIdentity.orgUUID": ""}, "requires datadog.workloadIdentity.orgUUID"},
+		{"malformed org UUID", "daemonset", map[string]string{"datadog.workloadIdentity.orgUUID": "not-a-uuid"}, "orgUUID must be a UUID"},
 		{"windows", "daemonset", map[string]string{"targetSystem": "windows"}, "only supported on Linux"},
 		{"old Agent", "daemonset", map[string]string{"agents.image.tag": "7.87.0"}, "requires Agent 7.88.0"},
 		{"old Cluster Agent", "cluster-agent-deployment", map[string]string{"clusterAgent.image.tag": "7.87.0"}, "requires Cluster Agent 7.88.0"},
