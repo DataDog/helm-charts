@@ -29,6 +29,9 @@ datadog:
       enabled: true
     runtime:
       enabled: true
+  sbom:
+    host:
+      enabled: true
 clusterAgent:
   enabled: true
   createPodDisruptionBudget: true

@@ -68,6 +68,28 @@ func Test_gdcConfigs(t *testing.T) {
 			},
 		},
 		{
+			// SBOM collection is off on GDC, so the host root stays out even
+			// when host SBOM is requested.
+			name: "sbom host",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret": "datadog-secret",
+					"datadog.appKeyExistingSecret": "datadog-secret",
+					"agents.image.doNotCheckTag":   "true",
+					"providers.gke.gdc":            "true",
+					"datadog.sbom.host.enabled":    "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				assertNoHostRootVolume(t, manifest)
+			},
+		},
+		{
 			name: "gpu monitoring with vendor amd",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

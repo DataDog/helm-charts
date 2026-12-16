@@ -1445,7 +1445,7 @@ datadog:
       analyzers: []
 
     host:
-      # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems
+      # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems. Mounts the host root at `/host/root` in the Agent container and sets `HOST_ROOT` to it, so the Agent container can read every host file. The mount is read-only at its top, and recursively with Kubernetes 1.34, `datadog.hostVolumeMountPropagation` set to `None`, containerd 2.0 or CRI-O 1.30, and Linux 5.12
       enabled: false
 
       # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
