@@ -65,10 +65,11 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 				ShowOnly:    []string{"templates/daemonset.yaml"},
 				Values:      []string{"../../charts/datadog/values.yaml"},
 				Overrides: map[string]string{
-					"datadog.apiKeyExistingSecret":  "datadog-secret",
-					"datadog.appKeyExistingSecret":  "datadog-secret",
-					"providers.gke.autopilot":       "true",
-					"datadog.otelCollector.enabled": "true",
+					"datadog.envDict.HELM_FORCE_RENDER": "false",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.otelCollector.enabled":     "true",
 				},
 			},
 			assertions: func(t *testing.T, manifest string) {
