@@ -2815,7 +2815,7 @@ agents:
       ports: []
 
     securityAgent:
-      # agents.containers.securityAgent.env -- Additional environment variables for the security-agent container BREAKING: from Agent 7.85.0, when config streaming is enabled, this container takes its configuration from the core Agent and configuration overrides set here no longer take effect; set them on the core Agent instead, through datadog.env or agents.containers.agent.env. Keep the existing settings here while streaming is disabled.
+      # agents.containers.securityAgent.env -- Additional environment variables for the security-agent container. With datadog.securityAgent.runtime.directSendFromSystemProbe, the DD_RUNTIME_SECURITY_CONFIG_* entries are also set on the system-probe container, which sends the events. BREAKING: from Agent 7.85.0, when config streaming is enabled, this container takes its configuration from the core Agent and configuration overrides set here no longer take effect; set them on the core Agent instead, through datadog.env or agents.containers.agent.env. Keep the existing settings here while streaming is disabled.
       env: []
 
       # agents.containers.securityAgent.envFrom -- Set environment variables specific to security-agent from configMaps and/or secrets BREAKING: from Agent 7.85.0, when config streaming is enabled, this container takes its configuration from the core Agent and configuration overrides set here no longer take effect; add the ConfigMap or Secret reference to agents.containers.agent.envFrom instead, or datadog.envFrom for shared settings. Keep the existing settings here while streaming is disabled.
@@ -2825,7 +2825,7 @@ agents:
       #   - secretRef:
       #       name: <SECRET_NAME>
 
-      # agents.containers.securityAgent.envDict -- Set environment variables specific to security-agent defined in a dict BREAKING: from Agent 7.85.0, when config streaming is enabled, this container takes its configuration from the core Agent and configuration overrides set here no longer take effect; set them on the core Agent instead, through datadog.env or agents.containers.agent.env. Keep the existing settings here while streaming is disabled.
+      # agents.containers.securityAgent.envDict -- Set environment variables specific to security-agent defined in a dict. With datadog.securityAgent.runtime.directSendFromSystemProbe, the DD_RUNTIME_SECURITY_CONFIG_* entries are also set on the system-probe container, which sends the events. BREAKING: from Agent 7.85.0, when config streaming is enabled, this container takes its configuration from the core Agent and configuration overrides set here no longer take effect; set them on the core Agent instead, through datadog.env or agents.containers.agent.env. Keep the existing settings here while streaming is disabled.
       envDict: {}
       #   <ENV_VAR_NAME>: <ENV_VAR_VALUE>
 

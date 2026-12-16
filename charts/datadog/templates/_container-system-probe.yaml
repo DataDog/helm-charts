@@ -81,6 +81,7 @@
     - name: DD_NETWORK_PATH_COLLECTOR_FILTERS
       value: {{ .Values.datadog.networkPath.collector.filters | toJson | quote }}
     {{- end }}
+    {{- include "security-agent-runtime-env-for-system-probe" . | indent 4 }}
     {{- include "additional-env-entries" .Values.agents.containers.systemProbe.env | indent 4 }}
     {{- include "additional-env-dict-entries" .Values.agents.containers.systemProbe.envDict | indent 4 }}
   resources:

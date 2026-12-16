@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.286.2
+
+* Set the `DD_RUNTIME_SECURITY_CONFIG_*` entries of `agents.containers.securityAgent.env` and `agents.containers.securityAgent.envDict` on the System Probe container when `datadog.securityAgent.runtime.directSendFromSystemProbe` is enabled. With direct send, System Probe sends the Workload Protection events and the Security Agent no longer does, so settings such as additional endpoints for dual shipping, set only for the Security Agent, stopped applying with no error. Names already set on System Probe through `datadog.env`, `datadog.envDict`, `agents.containers.systemProbe.env` or `agents.containers.systemProbe.envDict` keep their value. `envFrom` can't be filtered by name, so the chart prints a warning when `agents.containers.securityAgent.envFrom` is set with direct send.
+
 ## 3.286.1
 
 * Update `fips.image.tag` to `1.1.36` fixing CVEs and updating packages.

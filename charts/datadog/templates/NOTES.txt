@@ -401,6 +401,21 @@ Cloud Workload Security is now only controlled by `datadog.securityAgent.runtime
 
 {{- end }}
 
+{{- if and .Values.datadog.securityAgent.runtime.enabled .Values.datadog.securityAgent.runtime.directSendFromSystemProbe .Values.agents.containers.securityAgent.envFrom }}
+
+#################################################################
+####               WARNING: Configuration notice             ####
+#################################################################
+
+`datadog.securityAgent.runtime.directSendFromSystemProbe` is enabled, so system-probe sends the
+Workload Protection events, and it does not read `agents.containers.securityAgent.envFrom`.
+If those ConfigMaps or Secrets set `DD_RUNTIME_SECURITY_CONFIG_*` variables, such as additional
+endpoints for dual shipping, add the reference to `datadog.envFrom` too (or to
+`agents.containers.systemProbe.envFrom` while config streaming is off); otherwise those
+settings no longer apply.
+
+{{- end }}
+
 {{- if .Values.datadog.apm.useLocalService }}
 
 #################################################################

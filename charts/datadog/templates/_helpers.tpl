@@ -1265,6 +1265,40 @@ false
 {{- end -}}
 
 {{/*
+With direct send, system-probe sends the CWS events, so it needs the runtime security settings
+(such as additional endpoints for dual shipping) that were set for the security-agent container.
+Returns the DD_RUNTIME_SECURITY_CONFIG_* entries of agents.containers.securityAgent.env and envDict,
+skipping names system-probe already gets: a duplicate env name breaks later Helm upgrades.
+envFrom can't be filtered by name, so NOTES.txt warns about it instead.
+*/}}
+{{- define "security-agent-runtime-env-for-system-probe" -}}
+{{- if and .Values.datadog.securityAgent.runtime.enabled .Values.datadog.securityAgent.runtime.directSendFromSystemProbe -}}
+{{- $taken := dict -}}
+{{- range concat (.Values.datadog.env | default list) (.Values.agents.containers.systemProbe.env | default list) -}}
+{{- $_ := set $taken (default "" .name) true -}}
+{{- end -}}
+{{- range $name, $_ := merge (dict) (.Values.datadog.envDict | default dict) (.Values.agents.containers.systemProbe.envDict | default dict) -}}
+{{- $_ := set $taken $name true -}}
+{{- end -}}
+{{- $env := list -}}
+{{- range .Values.agents.containers.securityAgent.env -}}
+{{- if and (hasPrefix "DD_RUNTIME_SECURITY_CONFIG_" (default "" .name)) (not (hasKey $taken .name)) -}}
+{{- $env = append $env . -}}
+{{- $_ := set $taken .name true -}}
+{{- end -}}
+{{- end -}}
+{{- $envDict := dict -}}
+{{- range $name, $value := .Values.agents.containers.securityAgent.envDict -}}
+{{- if and (hasPrefix "DD_RUNTIME_SECURITY_CONFIG_" $name) (not (hasKey $taken $name)) -}}
+{{- $_ := set $envDict $name $value -}}
+{{- end -}}
+{{- end -}}
+{{- include "additional-env-entries" $env -}}
+{{- include "additional-env-dict-entries" $envDict -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if the hostPid features should be enabled for the Agent pod.
 */}}
 {{- define "should-enable-host-pid" -}}
