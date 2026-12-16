@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.284.0](https://img.shields.io/badge/Version-3.284.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.287.0](https://img.shields.io/badge/Version-3.287.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -499,7 +499,7 @@ helm install <RELEASE_NAME> \
 | agents.containers.agentDataPlane.readinessProbe | object | Every 5s / 12 KO / 1 OK | Override default agent-data-plane readiness probe settings |
 | agents.containers.agentDataPlane.resources | object | `{}` | Resource requests and limits for the agent-data-plane container |
 | agents.containers.agentDataPlane.securityContext | object | `{"readOnlyRootFilesystem":true}` | Allows you to overwrite the default container SecurityContext for the agent-data-plane container. |
-| agents.containers.agentDataPlane.telemetryApiPort | int | `5102` | Port for telemetry API server, used for exposing internal telemetry to be scraped by the Agent |
+| agents.containers.agentDataPlane.telemetryApiPort | int | `5102` | Port for telemetry API server, used for exposing internal telemetry to be scraped by the Agent. Only used when `datadog.dataPlane.telemetry.enabled` is true with Agent versions before 7.81.0; later versions serve telemetry on `agents.containers.agentDataPlane.unprivilegedApiPort`. |
 | agents.containers.agentDataPlane.unprivilegedApiPort | int | `5100` | Port for unprivileged API server, used primarily for health checks |
 | agents.containers.hostProfiler.env | list | `[]` | Additional environment variables for the host-profiler container |
 | agents.containers.hostProfiler.envDict | object | `{}` | Set environment variables specific to host-profiler defined in a dict |
@@ -828,11 +828,13 @@ helm install <RELEASE_NAME> \
 | datadog.containerIncludeLogs | string | `nil` | Include logs in Agent Autodiscovery, as a space-separated list |
 | datadog.containerIncludeMetrics | string | `nil` | Include metrics in Agent Autodiscovery, as a space-separated list |
 | datadog.containerLifecycle.enabled | bool | `true` | Enable container lifecycle events collection |
+| datadog.containerLifecycle.extendedSet | bool | `true` | Enable the extended set of container lifecycle events. Requires Agent 7.85.0+ |
 | datadog.containerRuntimeSupport.enabled | bool | `true` | Set this to false to disable agent access to container runtime. |
 | datadog.criSocketPath | string | `nil` | Path to the container runtime socket (if different from Docker) |
 | datadog.csi.enabled | bool | `false` | Enable datadog csi driver Requires version 7.67 or later of the cluster agent Note:   - When set to true, the CSI driver subchart will be installed automatically.   - Do not install the CSI driver separately if this is enabled, or you may hit conflicts. |
 | datadog.dataPlane.dogstatsd.enabled | bool | `true` | Whether or not DogStatsD is enabled in the data plane |
-| datadog.dataPlane.enabled | bool | `false` | Whether or not the data plane is enabled  Requires version 7.74 or later of the Datadog Agent.  The data plane feature is currently in preview. Please reach out to your Datadog representative for more information. |
+| datadog.dataPlane.enabled | bool | `nil` | Enable Agent Data Plane. If omitted, the chart enables it by default on Linux when the node Agent version resolved by the chart is 7.84.0 or later, except when `agents.image.doNotCheckTag` or `agents.image.digest` is set, `datadog.dataPlane.dogstatsd.enabled` is false, DogStatsD is disabled in the core Agent with `DD_USE_DOGSTATSD` (in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict`) or `use_dogstatsd` (in `agents.customAgentConfig` with `agents.useConfigMap`), `DD_DATA_PLANE_ENABLED` or `DD_DATA_PLANE_DOGSTATSD_ENABLED` is false in `agents.containers.agent.env` or `agents.containers.agent.envDict`, on GKE GDC, on GKE Autopilot clusters without WorkloadAllowlist support, or on GKE Autopilot with `agents.useConfigMap` (the WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the `agent-data-plane` container). Set to `false` to opt out. An explicit `true` requires Agent 7.74 or later. |
+| datadog.dataPlane.telemetry.enabled | bool | `false` | Collect Agent Data Plane internal telemetry with an `openmetrics` autodiscovery check on the `agent-data-plane` container. The metrics are sent with the `datadog.agent` namespace. |
 | datadog.dataSecurity.enabled | bool | `false` | Enable Data Security scans scheduled from Datadog. Available with Agent 7.84.3 or newer. |
 | datadog.dd_url | string | `nil` | The host of the Datadog intake server to send Agent data to, only set this option if you need the Agent to send data to a custom URL |
 | datadog.disableDefaultOsReleasePaths | bool | `false` | Set this to true to disable mounting datadog.osReleasePath in all containers |
@@ -1011,8 +1013,8 @@ helm install <RELEASE_NAME> \
 | datadog.sbom.containerImage.containerExclude | string | `nil` | Exclude containers from SBOM generation, as a space-separated list |
 | datadog.sbom.containerImage.containerInclude | string | `nil` | Include containers in SBOM generation, as a space-separated list. If a container matches an include rule, it’s always included in SBOM generation |
 | datadog.sbom.containerImage.enabled | bool | `false` | Enable SBOM collection for container images |
-| datadog.sbom.containerImage.overlayFSDirectScan | bool | `false` | Use experimental overlayFS direct scan |
-| datadog.sbom.containerImage.uncompressedLayersSupport | bool | `true` | Use container runtime snapshotter This should be set to true when using EKS, GKE or if containerd is configured to discard uncompressed layers. This feature will cause the SYS_ADMIN capability to be added to the Agent container. Setting this to false could cause a high error rate when generating SBOMs due to missing uncompressed layer. See https://docs.datadoghq.com/security/cloud_security_management/troubleshooting/vulnerabilities/#uncompressed-container-image-layers |
+| datadog.sbom.containerImage.overlayFSDirectScan | bool | `false` | Scan container images in place from the container runtime storage, without the SYS_ADMIN capability that uncompressedLayersSupport grants. This mounts the storage. Agents 7.87.0 and later scan in place by default, so for them this only removes SYS_ADMIN. Agent 7.88.0 and later use SYS_ADMIN to leave the packages of directories that a later image layer replaced out of containerd image SBOMs. |
+| datadog.sbom.containerImage.uncompressedLayersSupport | bool | `true` | Mount the container runtime storage in the Agent container and grant it the SYS_ADMIN capability. Agents before 7.87.0, and images with agents.image.doNotCheckTag, then scan containerd images through a mount, which also runs the Agent container unconfined when agents.podSecurity.apparmor.enabled is set. They need it where the runtime discards compressed layers, as on EKS and GKE. Agents 7.87.0 and later scan the storage in place, and from Agent 7.88.0 they use SYS_ADMIN to find the directories that a later image layer replaced in containerd images. With this and overlayFSDirectScan both false, the Agent exports each image, which fails where the runtime discards compressed layers. See https://docs.datadoghq.com/security/cloud_security_management/troubleshooting/vulnerabilities/#uncompressed-container-image-layers |
 | datadog.sbom.enrichment.usage.enabled | bool | `false` | Enable runtime "package in use" SBOM enrichment. Requires the system-probe container (auto-enabled when set to true) for eBPF-based file access tracking, and sets `hostPID: true` on the agent pod. Requires Agent 7.79.0+. |
 | datadog.sbom.host.analyzers | list | `[]` | List of analyzers to use for host SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers |
 | datadog.sbom.host.enabled | bool | `false` | Enable SBOM collection for host filesystems |
@@ -1090,7 +1092,7 @@ helm install <RELEASE_NAME> \
 | fips.image.name | string | `"fips-proxy"` |  |
 | fips.image.pullPolicy | string | `"IfNotPresent"` | Datadog the FIPS sidecar image pull policy |
 | fips.image.repository | string | `nil` | Override default registry + image.name for the FIPS sidecar container. |
-| fips.image.tag | string | `"1.1.35"` | Define the FIPS sidecar container version to use. |
+| fips.image.tag | string | `"1.1.36"` | Define the FIPS sidecar container version to use. |
 | fips.local_address | string | `"127.0.0.1"` | Set local IP address. This setting is only used for the fips-proxy sidecar. |
 | fips.port | int | `9803` | Specifies which port is used by the containers to communicate to the FIPS sidecar. This setting is only used for the fips-proxy sidecar. |
 | fips.portRange | int | `15` | Specifies the number of ports used, defaults to 13 https://github.com/DataDog/datadog-agent/blob/7.44.x/pkg/config/config.go#L1564-L1577. This setting is only used for the fips-proxy sidecar. |

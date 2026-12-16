@@ -67,6 +67,12 @@ spec:
           {{- end }}
           env:
             {{- include "quickwit.environment" . | nindent 12 }}
+            {{- if eq .Values.indexer.indexingMode "dedicated" }}
+            {{- include "quickwit.renderEnvDefaults" (dict
+              "defaults" (.Files.Get "indexing-modes.yaml" | fromYaml).dedicated.env.control_plane
+              "overrides" (list .Values.environment .Values.control_plane.extraEnv)
+            ) | nindent 12 }}
+            {{- end }}
             {{- with (include "quickwit.renderEnv" .Values.control_plane.extraEnv) }}
             {{- . | nindent 12 }}
             {{- end }}

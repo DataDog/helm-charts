@@ -90,6 +90,29 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 			},
 		},
 		{
+			// SBOM collection is off on Autopilot, so the runtime storage volumes
+			// stay out even when the direct scan is requested.
+			name: "sbom container image with direct scan",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER":               "false",
+					"datadog.apiKeyExistingSecret":                    "datadog-secret",
+					"datadog.appKeyExistingSecret":                    "datadog-secret",
+					"providers.gke.autopilot":                         "true",
+					"datadog.sbom.containerImage.enabled":             "true",
+					"datadog.sbom.containerImage.overlayFSDirectScan": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetAutopilotAllowlistedV2WorkloadMinimal(t, manifest)
+				assertNoSBOMStorageVolumes(t, manifest)
+			},
+		},
+		{
 			name: "gpu monitoring with vendor amd",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",

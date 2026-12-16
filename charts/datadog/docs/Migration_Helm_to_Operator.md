@@ -1,7 +1,5 @@
 # Migrating from Helm to Datadog Operator
 
-**Note**: Helm-Operator Migration is in Preview.
-
 ## Overview
 
 This guide breaks down the process for migrating from the Datadog Helm chart to the Datadog Operator for managing the Datadog Agent in Kubernetes. Using the Datadog Operator offers the following advantages:
