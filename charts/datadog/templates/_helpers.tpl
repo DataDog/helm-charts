@@ -797,7 +797,7 @@ Return secret name to be used based on provided values.
     sources:
       - serviceAccountToken:
           audience: {{ printf "datadog/%s" .Values.datadog.workloadIdentity.orgUUID | quote }}
-          expirationSeconds: {{ .Values.datadog.workloadIdentity.expirationSeconds | int64 }}
+          expirationSeconds: {{ .Values.datadog.workloadIdentity.oidc.expirationSeconds | int64 }}
           path: token
 {{- end -}}
 
@@ -830,6 +830,9 @@ Return secret name to be used based on provided values.
 {{- if not (or .Values.datadog.apiKey .Values.datadog.apiKeyExistingSecret) -}}
 {{- fail "datadog.workloadIdentity requires datadog.apiKey or datadog.apiKeyExistingSecret: the Agents use it until their first token exchange succeeds." -}}
 {{- end -}}
+{{- if ne (toString .Values.datadog.workloadIdentity.provider) "oidc" -}}
+{{- fail "datadog.workloadIdentity.provider must be oidc." -}}
+{{- end -}}
 {{- if not .Values.datadog.workloadIdentity.orgUUID -}}
 {{- fail "datadog.workloadIdentity.enabled requires datadog.workloadIdentity.orgUUID." -}}
 {{- end -}}
@@ -845,8 +848,8 @@ Return secret name to be used based on provided values.
 {{- if or .Values.datadog.otelCollector.enabled .Values.otelAgentGateway.enabled -}}
 {{- fail "datadog.workloadIdentity does not support the OTel collector or gateway yet: they read DD_API_KEY directly." -}}
 {{- end -}}
-{{- if lt (.Values.datadog.workloadIdentity.expirationSeconds | int64) 600 -}}
-{{- fail "datadog.workloadIdentity.expirationSeconds must be at least 600." -}}
+{{- if lt (.Values.datadog.workloadIdentity.oidc.expirationSeconds | int64) 600 -}}
+{{- fail "datadog.workloadIdentity.oidc.expirationSeconds must be at least 600." -}}
 {{- end -}}
 {{- if and (eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true") (lt (.Values.datadog.workloadIdentity.refreshIntervalMins | int64) 1) -}}
 {{- fail "datadog.workloadIdentity.refreshIntervalMins must be at least 1." -}}

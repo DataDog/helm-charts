@@ -179,7 +179,8 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 		{"old Agent", "daemonset", map[string]string{"agents.image.tag": "7.87.0"}, "requires Agent 7.88.0"},
 		{"old Cluster Agent", "cluster-agent-deployment", map[string]string{"clusterAgent.image.tag": "7.87.0"}, "requires Cluster Agent 7.88.0"},
 		{"old Cluster Checks Runner", "agent-clusterchecks-deployment", map[string]string{"clusterChecksRunner.image.tag": "7.87.0"}, "requires Cluster Checks Runner 7.88.0"},
-		{"short token lifetime", "daemonset", map[string]string{"datadog.workloadIdentity.expirationSeconds": "300"}, "at least 600"},
+		{"unsupported provider", "daemonset", map[string]string{"datadog.workloadIdentity.provider": "aws"}, "provider must be oidc"},
+		{"short token lifetime", "daemonset", map[string]string{"datadog.workloadIdentity.oidc.expirationSeconds": "300"}, "at least 600"},
 		{"zero refresh interval", "daemonset", map[string]string{"datadog.workloadIdentity.refreshIntervalMins": "0"}, "refreshIntervalMins must be at least 1"},
 		{"GKE Autopilot", "daemonset", map[string]string{"providers.gke.autopilot": "true"}, "not supported on GKE Autopilot"},
 		{"GKE GDC", "daemonset", map[string]string{"providers.gke.gdc": "true"}, "not supported on GKE Autopilot or GDC"},
@@ -195,7 +196,7 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 
 	t.Run("refresh interval longer than the token lifetime", func(t *testing.T) {
 		spec := wifPodSpec(t, "daemonset", wifOverrides(map[string]string{
-			"datadog.workloadIdentity.expirationSeconds":   "600",
+			"datadog.workloadIdentity.oidc.expirationSeconds":   "600",
 			"datadog.workloadIdentity.refreshIntervalMins": "60",
 		}))
 		for _, c := range spec.Containers {

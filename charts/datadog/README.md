@@ -1083,9 +1083,10 @@ helm install <RELEASE_NAME> \
 | datadog.traceroute.enabled | bool | `nil` | Enable traceroutes in system-probe for Network Path. Empty values use the default setting in the datadog agent: Agent 7.84.0+ enables traceroute automatically when Network Path dynamic tests are enabled. |
 | datadog.useHostPID | bool | `true` | Run the agent in the host's PID namespace, required for origin detection / unified service tagging |
 | datadog.workloadIdentity.enabled | bool | `false` | Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token. Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`, which the Agents use until their first token exchange succeeds. |
-| datadog.workloadIdentity.expirationSeconds | int | `3600` | Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime. |
+| datadog.workloadIdentity.oidc.expirationSeconds | int | `3600` | Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime, and the Agent reads it from disk on every exchange. |
 | datadog.workloadIdentity.orgUUID | string | `nil` | UUID of the Datadog organization to authenticate to. The token audience is `datadog/<orgUUID>`. |
-| datadog.workloadIdentity.refreshIntervalMins | int | `nil` | How often, in minutes, the Agent exchanges the token for a new intake key (minimum 1). When unset, the Agent's default applies (60). The Agent reads the token from disk on every exchange. |
+| datadog.workloadIdentity.provider | string | `"oidc"` | Identity provider the Agents authenticate with. Only `oidc` (the pod's Kubernetes service account token) is supported. |
+| datadog.workloadIdentity.refreshIntervalMins | int | `nil` | How often, in minutes, the Agent exchanges its identity for a new intake key (minimum 1). When unset, the Agent's default applies (60). |
 | existingClusterAgent.clusterchecksEnabled | bool | `true` | set this to false if you don’t want the agents to run the cluster checks of the joined external cluster agent |
 | existingClusterAgent.join | bool | `false` | set this to true if you want the agents deployed by this chart to connect to a Cluster Agent deployed independently |
 | existingClusterAgent.serviceName | string | `nil` | Existing service name to use for reaching the external Cluster Agent |
