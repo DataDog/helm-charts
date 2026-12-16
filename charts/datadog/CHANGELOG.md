@@ -2,7 +2,7 @@
 
 ## 3.289.1
 
-* [ACTP] add PAR enabled variable in core agent container ([#3167](https://github.com/DataDog/helm-charts/pull/3167)).
+* Report node Private Action Runner enablement from Core Agent on Linux, including when split mode is off ([#3167](https://github.com/DataDog/helm-charts/pull/3167)).
 
 ## 3.289.0
 
