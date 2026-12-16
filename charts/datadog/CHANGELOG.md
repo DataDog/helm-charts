@@ -2,7 +2,7 @@
 
 ## 3.288.0
 
-* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (audience `datadog/<orgUUID>`) instead of an API key (Workload Identity Federation). If `datadog.apiKey` or `datadog.apiKeyExistingSecret` is also set, the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Without an API key, the chart sets no `DD_API_KEY` and creates no API key Secret, and the endpoint ConfigMap leaves `api-key-secret-name` empty so the Datadog Operator doesn't reference a missing Secret. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (Workload Identity Federation, audience `datadog/<orgUUID>`). Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`: the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
 
 ## 3.287.1
 

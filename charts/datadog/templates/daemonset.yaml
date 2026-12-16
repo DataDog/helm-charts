@@ -1,7 +1,7 @@
 {{- template "check-version" . }}
 {{- template "check-workload-identity" . }}
 {{- if .Values.agents.enabled }}
-{{- if eq (include "datadog.credentials-configured" .) "true" }}
+{{- if (or (.Values.datadog.apiKeyExistingSecret) (.Values.datadog.apiKey)) }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:

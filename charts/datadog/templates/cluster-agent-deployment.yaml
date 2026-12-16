@@ -183,14 +183,12 @@ spec:
           {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
           {{- include "datadog.workloadIdentity.env" . | nindent 10 }}
           {{- end }}
-          {{- if eq (include "datadog.apiKeySecretExists" .) "true" }}
           - name: DD_API_KEY
             valueFrom:
               secretKeyRef:
                 name: {{ template "datadog.apiSecretName" . }}
                 key: api-key
                 optional: true
-          {{- end }}
           {{- include "components-common-env" . | nindent 10 }}
           {{- include "language-detection-common-env" . | nindent 10 }}
           {{- if or .Values.datadog.appKey .Values.datadog.appKeyExistingSecret }}

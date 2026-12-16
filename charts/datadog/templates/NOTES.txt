@@ -1,12 +1,18 @@
-{{- if eq (include "datadog.credentials-configured" .) "true" }}
+{{- if (or (.Values.datadog.apiKeyExistingSecret) (.Values.datadog.apiKey)) }}
 Datadog agents are spinning up on each node in your cluster. After a few
 minutes, you should see your agents starting in your event stream:
     https://app.datadoghq.com/event/explorer
 
+  {{- if .Values.datadog.apiKeyExistingSecret }}
+You disabled creation of Secret containing API key, therefore it is expected
+that you create Secret named '{{ .Values.datadog.apiKeyExistingSecret }}' which includes a key called 'api-key' containing the API key.
+  {{- end }}
+
   {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
-Agents authenticate with a projected service account token (audience
-'datadog/{{ .Values.datadog.workloadIdentity.orgUUID }}') instead of an API key. Register this
-cluster's service account issuer with Datadog and map these service accounts to the organization:
+
+Workload identity is enabled: Agents exchange a projected service account token (audience
+'datadog/{{ .Values.datadog.workloadIdentity.orgUUID }}') for intake keys. Register this cluster's
+service account issuer with Datadog and map these service accounts to the organization:
     {{- if .Values.agents.enabled }}
   - system:serviceaccount:{{ .Release.Namespace }}:{{ include "agents.serviceAccountName" . }}
     {{- end }}
@@ -16,18 +22,14 @@ cluster's service account issuer with Datadog and map these service accounts to 
   - system:serviceaccount:{{ .Release.Namespace }}:{{ if .Values.clusterChecksRunner.rbac.create }}{{ template "datadog.fullname" . }}-cluster-checks{{ else }}{{ .Values.clusterChecksRunner.rbac.serviceAccountName }}{{ end }}
       {{- end }}
     {{- end }}
-    {{- if eq (include "datadog.apiKeySecretExists" .) "true" }}
 
-An API key is still configured, so the Agents use it until their first token exchange succeeds.
-Data keeps flowing even if workload identity is misconfigured, so check that it's active:
+The Agents use the API key until their first token exchange succeeds, so data keeps flowing
+even if workload identity is misconfigured. Check that it's active:
   kubectl exec -n {{ .Release.Namespace }} ds/{{ template "datadog.fullname" . }} -c agent -- agent status delegatedauth
 This checks one pod. "Status: Active" with no "Error" line means workload identity is working;
-"Recovering" or "Pending" means the Agent is still using the API key. Once all Agents are
-active, remove the API key to finish the migration.
-    {{- end }}
-  {{- else if .Values.datadog.apiKeyExistingSecret }}
-You disabled creation of Secret containing API key, therefore it is expected
-that you create Secret named '{{ .Values.datadog.apiKeyExistingSecret }}' which includes a key called 'api-key' containing the API key.
+"Recovering" or "Pending" means the Agent is still using the API key.
+If refreshes fail after a successful exchange, the Agent keeps its last delegated key and
+retries; it does not switch back to the API key until the pod restarts.
   {{- end }}
 
 {{- else }}

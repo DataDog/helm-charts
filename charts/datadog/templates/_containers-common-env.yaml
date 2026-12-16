@@ -1,7 +1,14 @@
 # The purpose of this template is to define a minimal set of environment
 # variables required to operate dedicated containers in the daemonset
 {{- define "containers-common-env" -}}
-{{ include "datadog.credentials-env" . }}
+- name: DD_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ template "datadog.apiSecretName" . }}
+      key: api-key
+{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+{{ include "datadog.workloadIdentity.env" . }}
+{{- end }}
 - name: DD_REMOTE_CONFIGURATION_ENABLED
   value: {{ include "datadog-remoteConfiguration-enabled" . | quote }}
 {{- if (not .Values.providers.gke.autopilot) }}

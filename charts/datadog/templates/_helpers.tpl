@@ -789,18 +789,6 @@ Return secret name to be used based on provided values.
 {{- if and .Values.datadog.workloadIdentity .Values.datadog.workloadIdentity.enabled -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
-{{/*
-Return true when the chart has a way to authenticate the Agents: an API key, an existing secret, or workload identity.
-*/}}
-{{- define "datadog.credentials-configured" -}}
-{{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (eq (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
-{{- end -}}
-
-{{- /* Under workload identity, the API key is optional: when set, the Agents use it until their first token exchange succeeds. */ -}}
-{{- define "datadog.apiKeySecretExists" -}}
-{{- if or .Values.datadog.apiKeyExistingSecret .Values.datadog.apiKey (ne (include "datadog.workloadIdentity.enabled" .) "true") -}}true{{- else -}}false{{- end -}}
-{{- end -}}
-
 {{- define "datadog.workloadIdentity.mountPath" -}}/var/run/secrets/datadoghq.com/workload-identity{{- end -}}
 
 {{- define "datadog.workloadIdentity.volume" -}}
@@ -828,7 +816,7 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
   value: {{ printf "%s/token" (include "datadog.workloadIdentity.mountPath" .) | quote }}
 {{- if eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true" }}
 - name: DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS
-  value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | quote }}
+  value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | int | quote }}
 {{- end }}
 {{- end -}}
 
@@ -837,27 +825,11 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
 {{- if and (not (kindIs "invalid" $mins)) (ne (toString $mins) "") -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
-{{- define "datadog.apiKeyEnv" -}}
-- name: DD_API_KEY
-  valueFrom:
-    secretKeyRef:
-      name: {{ template "datadog.apiSecretName" . }}
-      key: api-key
-{{- end -}}
-
-{{- define "datadog.credentials-env" -}}
-{{- $env := list -}}
-{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
-{{- $env = append $env (include "datadog.workloadIdentity.env" .) -}}
-{{- end -}}
-{{- if eq (include "datadog.apiKeySecretExists" .) "true" -}}
-{{- $env = append $env (include "datadog.apiKeyEnv" .) -}}
-{{- end -}}
-{{- join "\n" $env -}}
-{{- end -}}
-
 {{- define "check-workload-identity" -}}
 {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
+{{- if not (or .Values.datadog.apiKey .Values.datadog.apiKeyExistingSecret) -}}
+{{- fail "datadog.workloadIdentity requires datadog.apiKey or datadog.apiKeyExistingSecret: the Agents use it until their first token exchange succeeds." -}}
+{{- end -}}
 {{- if not .Values.datadog.workloadIdentity.orgUUID -}}
 {{- fail "datadog.workloadIdentity.enabled requires datadog.workloadIdentity.orgUUID." -}}
 {{- end -}}

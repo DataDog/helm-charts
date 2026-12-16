@@ -14,6 +14,7 @@ const (
 	wifOrgUUID   = "11111111-2222-3333-4444-555555555555"
 	wifVolume    = "datadog-workload-identity"
 	wifTokenFile = "/var/run/secrets/datadoghq.com/workload-identity/token"
+	wifSecret    = "datadog-secret"
 )
 
 // These containers don't run delegated auth, so they must not get the token.
@@ -27,6 +28,7 @@ func wifOverrides(extra map[string]string) map[string]string {
 	overrides := map[string]string{
 		"datadog.workloadIdentity.enabled": "true",
 		"datadog.workloadIdentity.orgUUID": wifOrgUUID,
+		"datadog.apiKeyExistingSecret":     wifSecret,
 		"agents.image.tag":                 "7.88.0",
 		"clusterAgent.image.tag":           "7.88.0",
 		"clusterChecksRunner.enabled":      "true",
@@ -51,7 +53,7 @@ func wifPodSpec(t *testing.T, template string, overrides map[string]string) core
 	t.Helper()
 	manifest, err := renderWIF(t, template, overrides)
 	require.NoError(t, err)
-	require.NotEmpty(t, manifest, "expected %s to render without an API key", template)
+	require.NotEmpty(t, manifest, "expected %s to render", template)
 	var workload struct {
 		Spec struct{ Template corev1.PodTemplateSpec }
 	}
@@ -82,9 +84,7 @@ func assertWIFPod(t *testing.T, spec corev1.PodSpec, wantAPIKeySecret string) {
 		}
 		t.Run(c.Name, func(t *testing.T) {
 			key, hasKey := findEnvVar(c.Env, DDApiKey)
-			if wantAPIKeySecret == "" {
-				assert.False(t, hasKey, "DD_API_KEY must not be set without an API key")
-			} else if assert.True(t, hasKey, "DD_API_KEY must be kept as a fallback") {
+			if assert.True(t, hasKey, "DD_API_KEY must be kept as a fallback") {
 				require.NotNil(t, key.ValueFrom)
 				require.NotNil(t, key.ValueFrom.SecretKeyRef)
 				assert.Equal(t, wantAPIKeySecret, key.ValueFrom.SecretKeyRef.Name)
@@ -124,22 +124,16 @@ func Test_workloadIdentityPods(t *testing.T) {
 	}
 	for _, template := range []string{"daemonset", "cluster-agent-deployment", "agent-clusterchecks-deployment"} {
 		t.Run(template, func(t *testing.T) {
-			assertWIFPod(t, wifPodSpec(t, template, wifOverrides(extra)), "")
+			assertWIFPod(t, wifPodSpec(t, template, wifOverrides(extra)), wifSecret)
 		})
 	}
 }
 
-func Test_workloadIdentitySkipsAPIKeySecret(t *testing.T) {
-	manifest, err := renderWIF(t, "secret-api-key", wifOverrides(nil))
-	if err == nil {
-		assert.Empty(t, manifest)
-	} else {
-		assert.Contains(t, err.Error(), "could not find template")
-	}
-}
-
 func Test_workloadIdentityKeepsAPIKeyAsFallback(t *testing.T) {
-	overrides := wifOverrides(map[string]string{"datadog.apiKey": "0123456789abcdef0123456789abcdef"})
+	overrides := wifOverrides(map[string]string{
+		"datadog.apiKey":               "0123456789abcdef0123456789abcdef",
+		"datadog.apiKeyExistingSecret": "",
+	})
 	manifest, err := renderWIF(t, "secret-api-key", overrides)
 	require.NoError(t, err)
 	var secret corev1.Secret
@@ -154,27 +148,6 @@ func Test_workloadIdentityKeepsAPIKeyAsFallback(t *testing.T) {
 		})
 		t.Run(template+"/apiKeyExistingSecret", func(t *testing.T) {
 			assertWIFPod(t, wifPodSpec(t, template, existing), "my-api-key")
-		})
-	}
-}
-
-func Test_workloadIdentityEndpointConfigNamesOnlyExistingSecret(t *testing.T) {
-	tests := []struct {
-		name  string
-		extra map[string]string
-		want  string
-	}{
-		{name: "no API key", extra: nil, want: ""},
-		{name: "datadog.apiKey", extra: map[string]string{"datadog.apiKey": "0123456789abcdef0123456789abcdef"}, want: "datadog"},
-		{name: "apiKeyExistingSecret", extra: map[string]string{"datadog.apiKeyExistingSecret": "my-api-key"}, want: "my-api-key"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			manifest, err := renderWIF(t, "datadog-endpoint-configmap", wifOverrides(tt.extra))
-			require.NoError(t, err)
-			var cm corev1.ConfigMap
-			common.Unmarshal(t, manifest, &cm)
-			assert.Equal(t, tt.want, cm.Data["api-key-secret-name"])
 		})
 	}
 }
@@ -198,6 +171,8 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 		extra    map[string]string
 		wantErr  string
 	}{
+		{"no API key", "daemonset", map[string]string{"datadog.apiKeyExistingSecret": ""}, "requires datadog.apiKey or datadog.apiKeyExistingSecret"},
+		{"no API key on the Cluster Agent", "cluster-agent-deployment", map[string]string{"datadog.apiKeyExistingSecret": ""}, "requires datadog.apiKey or datadog.apiKeyExistingSecret"},
 		{"missing org UUID", "daemonset", map[string]string{"datadog.workloadIdentity.orgUUID": ""}, "requires datadog.workloadIdentity.orgUUID"},
 		{"malformed org UUID", "daemonset", map[string]string{"datadog.workloadIdentity.orgUUID": "not-a-uuid"}, "orgUUID must be a UUID"},
 		{"windows", "daemonset", map[string]string{"targetSystem": "windows"}, "only supported on Linux"},
