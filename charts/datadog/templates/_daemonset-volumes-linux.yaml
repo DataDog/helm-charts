@@ -278,6 +278,12 @@
     type: DirectoryOrCreate
 {{- end }}
 {{- end }}
+{{- if eq (include "should-enable-gpu-driver-events" .) "true" }}
+- name: host-kmsg
+  hostPath:
+    path: /dev/kmsg
+    type: CharDevice
+{{- end }}
 {{- if .Values.providers.openshift.controlPlaneMonitoring }}
 - name: etcd-certs
   secret:
