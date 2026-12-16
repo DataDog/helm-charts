@@ -471,7 +471,9 @@ func Test_NodeAgent_PrivateActionRunner_SplitModeDefault(t *testing.T) {
 				wantCommand = []string{"/opt/entrypoints/privateactionrunner"}
 			}
 			assert.Equal(t, wantCommand, parContainer.Command)
-			assert.Equal(t, wantEnv, selectPAREnvVars(agentContainer.Env)[DDPARSplitEnabled])
+			agentEnv := selectPAREnvVars(agentContainer.Env)
+			assert.Equal(t, "true", agentEnv[DDPAREnabled])
+			assert.Equal(t, wantEnv, agentEnv[DDPARSplitEnabled])
 		})
 	}
 }
