@@ -219,11 +219,11 @@ false
 
 {{/*
 Return true if system-probe should collect GPU driver events from the kernel log (/dev/kmsg).
-Requires privileged GPU monitoring on NVIDIA nodes. Not available on GKE Autopilot and GDC, whose WorkloadAllowlist
+Requires privileged GPU monitoring. Not available on GKE Autopilot and GDC, whose WorkloadAllowlist
 doesn't allow the SYSLOG capability or the /dev/kmsg hostPath.
 */}}
 {{- define "should-enable-gpu-driver-events" -}}
-{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.privilegedMode (.Values.datadog.gpuMonitoring.driverEvents | default dict).enabled (eq (include "gpu-monitoring-vendor" .) "nvidia") (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.privilegedMode (.Values.datadog.gpuMonitoring.driverEvents | default dict).enabled (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
 true
 {{- else -}}
 false

@@ -2,7 +2,7 @@
 
 ## 3.287.0
 
-* Add `datadog.gpuMonitoring.driverEvents.enabled` (default `false`, requiring Agent 7.85.0+, `datadog.gpuMonitoring.enabled` and `datadog.gpuMonitoring.privilegedMode`) to collect NVIDIA driver events, such as XID errors and NVLink faults, from the kernel log. It sets `DD_GPU_MONITORING_DRIVER_EVENTS_ENABLED` on the Agent and system-probe containers, mounts the host's `/dev/kmsg` read-only into the system-probe container and adds the `SYSLOG` capability to it. The capability is added to the defaults, so a custom `agents.containers.systemProbe.securityContext` doesn't need to list it. On nodes with `kernel.dmesg_restrict=1`, opening `/dev/kmsg` needs `CAP_SYSLOG`. Linux 6.8 and earlier also accepted `CAP_SYS_ADMIN`, with a deprecation warning, but newer kernels such as 6.11 don't. The setting is ignored with `datadog.gpuMonitoring.vendor: amd`, on GKE Autopilot and on GDC.
+* Add `datadog.gpuMonitoring.driverEvents.enabled` (default `false`, requiring Agent 7.85.0+, `datadog.gpuMonitoring.enabled` and `datadog.gpuMonitoring.privilegedMode`) to collect GPU driver events, such as NVIDIA XID errors and NVLink faults, from the kernel log. It sets `DD_GPU_MONITORING_DRIVER_EVENTS_ENABLED` on the Agent and system-probe containers, mounts the host's `/dev/kmsg` read-only into the system-probe container and adds the `SYSLOG` capability to it. The capability is added to the defaults, so a custom `agents.containers.systemProbe.securityContext` doesn't need to list it. On nodes with `kernel.dmesg_restrict=1`, opening `/dev/kmsg` needs `CAP_SYSLOG`. Linux 6.8 and earlier also accepted `CAP_SYS_ADMIN`, with a deprecation warning, but newer kernels such as 6.11 don't. The setting is ignored on GKE Autopilot and GDC.
 
 ## 3.286.1
 

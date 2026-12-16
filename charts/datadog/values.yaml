@@ -1398,9 +1398,9 @@ datadog:
     vendor: "nvidia"
 
     driverEvents:
-      # datadog.gpuMonitoring.driverEvents.enabled -- Collect NVIDIA driver events (XID errors, NVLink faults) from the kernel log (Requires Agent 7.85.0+, datadog.gpuMonitoring.enabled and datadog.gpuMonitoring.privilegedMode).
+      # datadog.gpuMonitoring.driverEvents.enabled -- Collect GPU driver events (such as NVIDIA XID errors and NVLink faults) from the kernel log (Requires Agent 7.85.0+, datadog.gpuMonitoring.enabled and datadog.gpuMonitoring.privilegedMode).
       # Adds the `SYSLOG` capability to the system-probe container and mounts the host's `/dev/kmsg` read-only into it.
-      # Ignored with `vendor: amd`, on GKE Autopilot and on GDC.
+      # Ignored on GKE Autopilot and GDC.
       enabled: false
 
     tracing:

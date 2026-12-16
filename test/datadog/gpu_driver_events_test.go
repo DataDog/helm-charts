@@ -56,13 +56,13 @@ func Test_gpuMonitoringDriverEvents(t *testing.T) {
 			expect: false,
 		},
 		{
-			name: "ignored with vendor amd",
+			name: "enabled with vendor amd",
 			overrides: with(map[string]string{
 				"datadog.gpuMonitoring.driverEvents.enabled": "true",
 				"datadog.gpuMonitoring.vendor":               "amd",
 				"agents.image.tag":                           "7.86.0",
 			}),
-			expect: false,
+			expect: true,
 		},
 	}
 
