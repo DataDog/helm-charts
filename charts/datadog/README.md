@@ -1085,7 +1085,7 @@ helm install <RELEASE_NAME> \
 | datadog.workloadIdentity.enabled | bool | `false` | Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token. If an API key is also configured, the Agents use it until their first token exchange succeeds; remove it once workload identity is active everywhere. |
 | datadog.workloadIdentity.expirationSeconds | int | `3600` | Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime. |
 | datadog.workloadIdentity.orgUUID | string | `nil` | UUID of the Datadog organization to authenticate to. The token audience is `datadog/<orgUUID>`. |
-| datadog.workloadIdentity.refreshIntervalMins | int | `10` | How often the Agent exchanges the token for a new intake key. Must be at least 1 and below 20% of `expirationSeconds` (the kubelet rotates the token at 80% of its lifetime). |
+| datadog.workloadIdentity.refreshIntervalMins | int | `nil` | How often, in minutes, the Agent exchanges the token for a new intake key (minimum 1). When unset, the Agent's default applies (60). The Agent reads the token from disk on every exchange. |
 | existingClusterAgent.clusterchecksEnabled | bool | `true` | set this to false if you don’t want the agents to run the cluster checks of the joined external cluster agent |
 | existingClusterAgent.join | bool | `false` | set this to true if you want the agents deployed by this chart to connect to a Cluster Agent deployed independently |
 | existingClusterAgent.serviceName | string | `nil` | Existing service name to use for reaching the external Cluster Agent |

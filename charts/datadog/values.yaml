@@ -83,8 +83,8 @@ datadog:
     # datadog.workloadIdentity.expirationSeconds -- Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime.
     expirationSeconds: 3600
 
-    # datadog.workloadIdentity.refreshIntervalMins -- How often the Agent exchanges the token for a new intake key. Must be at least 1 and below 20% of `expirationSeconds` (the kubelet rotates the token at 80% of its lifetime).
-    refreshIntervalMins: 10
+    # datadog.workloadIdentity.refreshIntervalMins -- (int) How often, in minutes, the Agent exchanges the token for a new intake key (minimum 1). When unset, the Agent's default applies (60). The Agent reads the token from disk on every exchange.
+    refreshIntervalMins:  # 60
 
   # datadog.appKey -- Datadog APP key required to use metricsProvider
 

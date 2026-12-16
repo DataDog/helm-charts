@@ -90,16 +90,17 @@ func assertWIFPod(t *testing.T, spec corev1.PodSpec, wantAPIKeySecret string) {
 				assert.Equal(t, wantAPIKeySecret, key.ValueFrom.SecretKeyRef.Name)
 			}
 			for name, want := range map[string]string{
-				"DD_DELEGATED_AUTH_PROVIDER":              "oidc",
-				"DD_DELEGATED_AUTH_ORG_UUID":              wifOrgUUID,
-				"DD_DELEGATED_AUTH_OIDC_TOKEN_FILE":       wifTokenFile,
-				"DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS": "10",
+				"DD_DELEGATED_AUTH_PROVIDER":        "oidc",
+				"DD_DELEGATED_AUTH_ORG_UUID":        wifOrgUUID,
+				"DD_DELEGATED_AUTH_OIDC_TOKEN_FILE": wifTokenFile,
 			} {
 				env, ok := findEnvVar(c.Env, name)
 				if assert.True(t, ok, "missing %s", name) {
 					assert.Equal(t, want, env.Value, name)
 				}
 			}
+			_, hasRefresh := findEnvVar(c.Env, "DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS")
+			assert.False(t, hasRefresh, "the Agent's refresh interval default applies when unset")
 			mounted := false
 			for _, m := range c.VolumeMounts {
 				if m.Name == wifVolume {
@@ -205,7 +206,6 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 		{"old Cluster Checks Runner", "agent-clusterchecks-deployment", map[string]string{"clusterChecksRunner.image.tag": "7.87.0"}, "requires Cluster Checks Runner 7.88.0"},
 		{"short token lifetime", "daemonset", map[string]string{"datadog.workloadIdentity.expirationSeconds": "300"}, "at least 600"},
 		{"zero refresh interval", "daemonset", map[string]string{"datadog.workloadIdentity.refreshIntervalMins": "0"}, "refreshIntervalMins must be at least 1"},
-		{"refresh interval too long for token lifetime", "daemonset", map[string]string{"datadog.workloadIdentity.expirationSeconds": "600"}, "below 20% of expirationSeconds"},
 		{"GKE Autopilot", "daemonset", map[string]string{"providers.gke.autopilot": "true"}, "not supported on GKE Autopilot"},
 		{"GKE GDC", "daemonset", map[string]string{"providers.gke.gdc": "true"}, "not supported on GKE Autopilot or GDC"},
 		{"OTel collector", "daemonset", map[string]string{"datadog.otelCollector.enabled": "true"}, "does not support the OTel collector"},
@@ -218,10 +218,26 @@ func Test_workloadIdentityRejectsUnsupportedConfigs(t *testing.T) {
 		})
 	}
 
-	t.Run("short token lifetime with a short refresh interval", func(t *testing.T) {
-		_, err := renderWIF(t, "daemonset", wifOverrides(map[string]string{
+	t.Run("refresh interval longer than the token lifetime", func(t *testing.T) {
+		spec := wifPodSpec(t, "daemonset", wifOverrides(map[string]string{
 			"datadog.workloadIdentity.expirationSeconds":   "600",
-			"datadog.workloadIdentity.refreshIntervalMins": "1",
+			"datadog.workloadIdentity.refreshIntervalMins": "60",
+		}))
+		for _, c := range spec.Containers {
+			if c.Name == "fips-proxy" {
+				continue
+			}
+			env, ok := findEnvVar(c.Env, "DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS")
+			if assert.True(t, ok, "%s: missing refresh interval", c.Name) {
+				assert.Equal(t, "60", env.Value, c.Name)
+			}
+		}
+	})
+
+	t.Run("joining an existing Cluster Agent skips its version check", func(t *testing.T) {
+		_, err := renderWIF(t, "daemonset", wifOverrides(map[string]string{
+			"existingClusterAgent.join": "true",
+			"clusterAgent.image.tag":    "7.87.0",
 		}))
 		require.NoError(t, err)
 	})

@@ -826,8 +826,15 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
   value: {{ .Values.datadog.workloadIdentity.orgUUID | quote }}
 - name: DD_DELEGATED_AUTH_OIDC_TOKEN_FILE
   value: {{ printf "%s/token" (include "datadog.workloadIdentity.mountPath" .) | quote }}
+{{- if eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true" }}
 - name: DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS
   value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | quote }}
+{{- end }}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.refreshIntervalSet" -}}
+{{- $mins := .Values.datadog.workloadIdentity.refreshIntervalMins -}}
+{{- if and (not (kindIs "invalid" $mins)) (ne (toString $mins) "") -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
 {{- define "datadog.apiKeyEnv" -}}
@@ -869,15 +876,13 @@ Return true when the chart has a way to authenticate the Agents: an API key, an 
 {{- if lt (.Values.datadog.workloadIdentity.expirationSeconds | int64) 600 -}}
 {{- fail "datadog.workloadIdentity.expirationSeconds must be at least 600." -}}
 {{- end -}}
-{{- $refreshMins := .Values.datadog.workloadIdentity.refreshIntervalMins | int64 -}}
-{{- /* The kubelet rotates at 80% of the lifetime, so a token read from the file may have only 20% left. */ -}}
-{{- if or (lt $refreshMins 1) (ge (mul $refreshMins 300) (.Values.datadog.workloadIdentity.expirationSeconds | int64)) -}}
-{{- fail "datadog.workloadIdentity.refreshIntervalMins must be at least 1 and below 20% of expirationSeconds." -}}
+{{- if and (eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true") (lt (.Values.datadog.workloadIdentity.refreshIntervalMins | int64) 1) -}}
+{{- fail "datadog.workloadIdentity.refreshIntervalMins must be at least 1." -}}
 {{- end -}}
 {{- if and .Values.agents.enabled (not .Values.agents.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-agent-version" .))) -}}
 {{- fail "datadog.workloadIdentity requires Agent 7.88.0 or newer. Set agents.image.tag, or set agents.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
 {{- end -}}
-{{- if and .Values.clusterAgent.enabled (not .Values.clusterAgent.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
+{{- if and (eq (include "should-deploy-cluster-agent" .) "true") (not .Values.clusterAgent.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
 {{- fail "datadog.workloadIdentity requires Cluster Agent 7.88.0 or newer. Set clusterAgent.image.tag, or set clusterAgent.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
 {{- end -}}
 {{- if and (eq (include "should-deploy-cluster-agent" .) "true") (eq (include "should-enable-cluster-check-workers" .) "true") (not .Values.clusterChecksRunner.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-checks-runner-version" .))) -}}
