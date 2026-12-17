@@ -2115,6 +2115,47 @@ false
 {{- end -}}
 
 {{/*
+Mirror node runner settings into Core. Keep identity and credentials in the runner.
+*/}}
+{{- define "node-par-core-env" -}}
+{{- $par := .Values.datadog.privateActionRunner -}}
+{{- $env := dict "DD_PRIVATE_ACTION_RUNNER_ENABLED" "true" "DD_PRIVATE_ACTION_RUNNER_SELF_ENROLL" ($par.selfEnroll | toString) -}}
+{{- if $par.apiKeyOnlyEnrollment -}}
+  {{- $_ := set $env "DD_PRIVATE_ACTION_RUNNER_API_KEY_ONLY_ENROLLMENT" "true" -}}
+{{- end -}}
+{{- if $par.actionsAllowlist -}}
+  {{- $_ := set $env "DD_PRIVATE_ACTION_RUNNER_ACTIONS_ALLOWLIST" (join "," $par.actionsAllowlist) -}}
+{{- end -}}
+{{- $runner := .Values.agents.containers.privateActionRunner -}}
+{{- $overrides := dict -}}
+{{- range $runner.env -}}
+  {{- $_ := set $overrides .name (omit . "name") -}}
+{{- end -}}
+{{- $overrides = mergeOverwrite $overrides $runner.envDict -}}
+{{- $excluded := list "API_KEY" "URN" "PRIVATE_KEY" "CREDENTIALS" "OPMS_EXTRA_HEADERS" "SPLIT_ENABLED" "EXTRA_CONFIG_PATH" -}}
+{{- range $name, $value := $overrides -}}
+  {{- if and (hasPrefix "DD_PRIVATE_ACTION_RUNNER_" $name) (not (has (trimPrefix "DD_PRIVATE_ACTION_RUNNER_" $name) $excluded)) -}}
+    {{- if and (kindIs "map" $value) (hasKey (default dict (get $value "valueFrom")) "secretKeyRef") -}}
+      {{- continue -}}
+    {{- end -}}
+    {{- if and (kindIs "map" $value) (hasKey $value "value") -}}
+      {{- $_ := set $env $name (dict "value" ($value.value | toString)) -}}
+    {{- else -}}
+      {{- $_ := set $env $name $value -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $core := .Values.agents.containers.agent -}}
+{{- range concat .Values.datadog.env $core.env -}}
+  {{- $_ := unset $env .name -}}
+{{- end -}}
+{{- range $name := keys .Values.datadog.envDict $core.envDict -}}
+  {{- $_ := unset $env $name -}}
+{{- end -}}
+{{- include "additional-env-dict-entries" $env -}}
+{{- end -}}
+
+{{/*
 Validate Node Agent Private Action Runner configuration
 */}}
 {{- define "validate-node-private-action-runner-config" -}}

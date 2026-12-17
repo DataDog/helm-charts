@@ -1,6 +1,7 @@
 package datadog
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -476,6 +477,42 @@ func Test_NodeAgent_PrivateActionRunner_SplitModeDefault(t *testing.T) {
 			assert.Equal(t, wantEnv, agentEnv[DDPARSplitEnabled])
 		})
 	}
+}
+
+func Test_NodeAgent_PrivateActionRunner_MirrorsSettingsIntoCore(t *testing.T) {
+	manifest, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog",
+		ChartPath:   "../../charts/datadog",
+		ShowOnly:    []string{"templates/daemonset.yaml"},
+		Values:      []string{"../../charts/datadog/values.yaml"},
+		Overrides:   map[string]string{"datadog.apiKeyExistingSecret": "datadog-secret"},
+		OverridesJson: map[string]string{
+			"datadog.privateActionRunner":                   `{"enabled":true,"splitEnabled":false,"selfEnroll":false,"identityFromExistingSecret":"par-identity","apiKeyOnlyEnrollment":true,"actionsAllowlist":["com.example.test"]}`,
+			"agents.containers.privateActionRunner.env":     `[{"name":"DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY","value":"3"},{"name":"DD_PRIVATE_ACTION_RUNNER_HTTP_TIMEOUT_SECONDS","valueFrom":{"secretKeyRef":{"name":"par-config","key":"timeout"}}}]`,
+			"agents.containers.privateActionRunner.envDict": `{"DD_PRIVATE_ACTION_RUNNER_TASK_TIMEOUT_SECONDS":"45","DD_LOG_LEVEL":"debug"}`,
+			"agents.containers.agent.envDict":               `{"DD_PRIVATE_ACTION_RUNNER_TASK_TIMEOUT_SECONDS":"47"}`,
+		},
+	})
+	require.NoError(t, err)
+	var daemonset appsv1.DaemonSet
+	common.Unmarshal(t, manifest, &daemonset)
+	core, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, "agent")
+	require.True(t, ok)
+	mirrored := map[string]string{}
+	for _, env := range core.Env {
+		if strings.HasPrefix(env.Name, "DD_PRIVATE_ACTION_RUNNER_") {
+			assert.NotContains(t, mirrored, env.Name)
+			mirrored[env.Name] = env.Value
+		}
+	}
+	assert.Equal(t, map[string]string{
+		DDPAREnabled:          "true",
+		DDPARSelfEnroll:       "false",
+		DDPARActionsAllowlist: "com.example.test",
+		"DD_PRIVATE_ACTION_RUNNER_API_KEY_ONLY_ENROLLMENT": "true",
+		"DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY":        "3",
+		"DD_PRIVATE_ACTION_RUNNER_TASK_TIMEOUT_SECONDS":    "47",
+	}, mirrored)
 }
 
 func Test_NodeAgent_PrivateActionRunner_Enabled_SelfEnroll(t *testing.T) {
