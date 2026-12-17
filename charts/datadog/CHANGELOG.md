@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.288.0
+
+* Leave `datadog.dynamicInstrumentationGo.enabled` unset by default instead of writing `dynamic_instrumentation.enabled: false` into `system-probe.yaml`. Unset or `null` now delegates DI behavior to the Agent; explicit `true` and `false` keep their existing behavior. Set `false` to keep DI explicitly disabled. This change does not by itself start system-probe or add the DI cache volume. Upgrades using `--reuse-values` or an exported full values file can retain the old `false`; explicitly set the value to `null` to adopt the Agent-managed behavior.
+
 ## 3.287.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.2 ([#3176](https://github.com/DataDog/helm-charts/pull/3176)).

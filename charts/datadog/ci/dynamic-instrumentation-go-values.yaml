@@ -1,0 +1,8 @@
+datadog:
+  apiKey: "00000000000000000000000000000000"
+  kubelet:
+    tlsVerify: false
+  discovery:
+    enabled: false
+  dynamicInstrumentationGo:
+    enabled: true

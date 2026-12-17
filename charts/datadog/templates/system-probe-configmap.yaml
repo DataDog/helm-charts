@@ -154,8 +154,10 @@ data:
         enabled: {{ and $.Values.datadog.securityAgent.runtime.enabled $.Values.datadog.securityAgent.runtime.enforcement.enabled }}
       compliance_module:
         enabled: {{ $.Values.datadog.securityAgent.compliance.runInSystemProbe }}
+    {{- if not (eq .Values.datadog.dynamicInstrumentationGo.enabled nil) }}
     dynamic_instrumentation:
       enabled: {{ $.Values.datadog.dynamicInstrumentationGo.enabled }}
+    {{- end }}
     compliance_config:
       enabled: {{ and $.Values.datadog.securityAgent.compliance.enabled $.Values.datadog.securityAgent.compliance.runInSystemProbe }}
 
