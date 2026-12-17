@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.287.2
+## 3.288.1
 
 * Stop rendering an empty `allowedFlexVolumes` list in the OpenShift SecurityContextConstraints of the agent. OpenShift drops the empty field from the stored object, so GitOps tools reported the SCC as permanently out of sync. The field had no effect because `flexVolume` is not in the allowed `volumes` list.
+
+## 3.288.0
+
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (Workload Identity Federation, audience `datadog/<orgUUID>`). Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`: the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
 
 ## 3.287.1
 
