@@ -352,6 +352,7 @@ func Test_NodeAgent_PrivateActionRunner_SplitMode(t *testing.T) {
 			"datadog.privateActionRunner.splitEnabled": "true",
 			"datadog.privateActionRunner.selfEnroll":   "true",
 			"agents.terminationGracePeriodSeconds":     "240",
+			"agents.containers.privateActionRunner.envDict.DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY": "3",
 		},
 	})
 	require.NoError(t, err)
@@ -370,6 +371,8 @@ func Test_NodeAgent_PrivateActionRunner_SplitMode(t *testing.T) {
 	require.NotNil(t, agentContainer)
 	assert.Equal(t, "true", selectPAREnvVars(agentContainer.Env)[DDPAREnabled])
 	assert.Equal(t, "true", selectPAREnvVars(agentContainer.Env)[DDPARSplitEnabled])
+	assert.Equal(t, "true", selectPAREnvVars(agentContainer.Env)[DDPARSelfEnroll])
+	assert.Contains(t, agentContainer.Env, corev1.EnvVar{Name: "DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY", Value: "3"})
 
 	assert.Equal(t, []string{"/opt/entrypoints/privateactionrunner"}, parContainer.Command)
 	require.NotNil(t, parContainer.ReadinessProbe)
