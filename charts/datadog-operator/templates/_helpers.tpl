@@ -250,13 +250,22 @@ Return "true" if .Values.env already sets the env var named by the second argume
 {{/*
 Return "true" if workloadIdentity.enabled is set. Tolerates a missing
 workloadIdentity key (for example, `helm upgrade --reuse-values`). Fails the
-render when orgUUID is missing.
+render when orgUUID is missing or the provider is not supported.
 */}}
+{{- define "workload-identity-provider" -}}
+{{- $wi := .Values.workloadIdentity | default dict -}}
+{{- $wi.provider | default "aws" | toString | trim | lower -}}
+{{- end -}}
+
 {{- define "workload-identity-requested" -}}
 {{- $wi := .Values.workloadIdentity | default dict -}}
 {{- if $wi.enabled -}}
 {{- if not (trim (toString ($wi.orgUUID | default ""))) -}}
 {{- fail "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true" -}}
+{{- end -}}
+{{- $provider := include "workload-identity-provider" . -}}
+{{- if ne $provider "aws" -}}
+{{- fail (printf "workloadIdentity.provider %q is not supported, supported values: \"aws\"" $provider) -}}
 {{- end -}}
 true
 {{- else -}}

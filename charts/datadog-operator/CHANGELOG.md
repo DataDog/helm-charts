@@ -2,7 +2,7 @@
 
 ## 2.34.0-dev.6
 
-* Add `workloadIdentity.enabled`, `workloadIdentity.orgUUID`, and `workloadIdentity.aws.region` to authenticate the Operator's Datadog API calls with its AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, on Operator 1.34.0+. When enabled, NOTES.txt no longer reports a missing `appKey`.
+* Add `workloadIdentity.enabled`, `workloadIdentity.orgUUID`, `workloadIdentity.provider`, and `workloadIdentity.aws.region` to authenticate the Operator's Datadog API calls with its AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, on Operator 1.34.0+. When enabled, NOTES.txt no longer reports a missing `appKey`.
 
 ## 2.34.0-dev.5
 

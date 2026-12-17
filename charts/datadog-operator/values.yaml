@@ -128,6 +128,8 @@ workloadIdentity:
   enabled: false
   # workloadIdentity.orgUUID -- UUID of the Datadog organization. Required when `workloadIdentity.enabled` is true
   orgUUID: ""
+  # workloadIdentity.provider -- Cloud identity provider used to authenticate. Only `aws` is supported for now
+  provider: aws
   aws:
     # workloadIdentity.aws.region -- Region of the STS endpoint used in the identity proof. When empty, the Operator uses the region resolved by the AWS SDK (EKS Pod Identity sets `AWS_REGION`), or `us-east-1`
     region: ""
