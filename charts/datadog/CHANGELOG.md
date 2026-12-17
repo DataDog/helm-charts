@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.290.0
+
+* Add `datadog.gpuTopology.enabled` to send the `gpu.scheduling.topology.*` metrics from the Cluster Agent leader (`gpu_topology` check, requires Cluster Agent 7.88.0+, `datadog.kueue.enabled` or `datadog.kaiScheduler.enabled`, and `datadog.leaderElection`). The metrics show how GPUs are used across the Kueue or KAI Scheduler topology levels. The Cluster Agent is granted `list` and `watch` on the Kueue Topologies (`topologies.kueue.x-k8s.io`) and the KAI Scheduler Topologies (`topologies.kai.scheduler`). `datadog.gpuTopology.assumedTolerations`, `datadog.gpuTopology.maxDomainsPerLevel` and `datadog.gpuTopology.kai.nodePoolLabel` configure the check.
+
 ## 3.289.0
 
 * Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.
