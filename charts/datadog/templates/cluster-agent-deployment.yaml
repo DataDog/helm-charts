@@ -653,7 +653,7 @@ spec:
           {{- end }}
           {{- if not (kindIs "invalid" .Values.datadog.gpuTopology.maxDomainsPerLevel) }}
           - name: DD_GPU_TOPOLOGY_MAX_DOMAINS_PER_LEVEL
-            value: {{ .Values.datadog.gpuTopology.maxDomainsPerLevel | toString | quote }}
+            value: {{ .Values.datadog.gpuTopology.maxDomainsPerLevel | int | quote }}
           {{- end }}
           {{- with .Values.datadog.gpuTopology.kai.nodePoolLabel }}
           - name: DD_GPU_TOPOLOGY_KAI_NODE_POOL_LABEL

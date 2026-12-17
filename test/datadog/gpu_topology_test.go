@@ -115,10 +115,14 @@ func Test_gpuTopology(t *testing.T) {
 			name: "settings are not set when the feature is off",
 			overrides: map[string]string{
 				"datadog.gpuTopology.enabled":            "false",
-				"datadog.gpuTopology.maxDomainsPerLevel": "100",
+				"datadog.gpuTopology.maxDomainsPerLevel": "1000000",
 				"datadog.gpuTopology.kai.nodePoolLabel":  "example.com/pool",
 			},
+			overridesJSON: map[string]string{
+				"datadog.gpuTopology.assumedTolerations": `[{"key":"dedicated","operator":"Equal","value":"gpu","effect":"NoSchedule"}]`,
+			},
 			wantEnv: map[string]string{
+				"DD_GPU_TOPOLOGY_ASSUMED_TOLERATIONS":   "",
 				"DD_GPU_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "",
 				"DD_GPU_TOPOLOGY_KAI_NODE_POOL_LABEL":   "",
 			},
