@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0-dev.6
+
+* Add Kueue and KAI Scheduler Topology RBAC (`list` and `watch` on `topologies.kueue.x-k8s.io` and `topologies.kai.scheduler`) to the Operator ClusterRole, so the Operator can grant it to the Cluster Agent for the GPU topology option.
+
 ## 2.34.0-dev.5
 
 * Update Datadog Operator chart for 1.33.0-rc.3.

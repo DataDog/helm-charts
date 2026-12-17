@@ -446,6 +446,13 @@ rules:
   - list
   - watch
 - apiGroups:
+  - kai.scheduler
+  resources:
+  - topologies
+  verbs:
+  - list
+  - watch
+- apiGroups:
   - karpenter.sh
   resources:
   - '*'
@@ -470,6 +477,7 @@ rules:
   - clusterqueues
   - localqueues
   - resourceflavors
+  - topologies
   - workloads
   verbs:
   - get
