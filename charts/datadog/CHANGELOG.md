@@ -4,6 +4,10 @@
 
 * Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.
 
+## 3.287.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.2 ([#3176](https://github.com/DataDog/helm-charts/pull/3176)).
+
 ## 3.287.0
 
 * Scan the host root for host SBOMs, as the Datadog Operator does. With `datadog.sbom.host.enabled`, the Agent container mounts the host's `/` at `/host/root`, read-only, and sets `HOST_ROOT` to it, in place of the host's `/var/lib/apk`, `/var/lib/dpkg` and `/var/lib/rpm`. Host SBOMs of Alpine, Wolfi and Chainguard OS nodes listed no package, and from Agent 7.88.0 their host scans fail. Host SBOMs now also identify Debian and give its packages purls, report Ubuntu Pro ESM, and with the languages analyzers cover the whole host.
