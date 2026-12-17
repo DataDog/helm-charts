@@ -446,13 +446,6 @@ rules:
   - list
   - watch
 - apiGroups:
-  - kai.scheduler
-  resources:
-  - topologies
-  verbs:
-  - list
-  - watch
-- apiGroups:
   - karpenter.sh
   resources:
   - '*'
@@ -477,7 +470,6 @@ rules:
   - clusterqueues
   - localqueues
   - resourceflavors
-  - topologies
   - workloads
   verbs:
   - get
@@ -700,6 +692,15 @@ rules:
   - list
   - watch
 {{- /* END AUTO-GENERATED RULES: hand-maintained rules go below */}}
+{{- /* GPU topology: lets the operator grant the Cluster Agent read access to the Kueue and KAI Scheduler Topologies (DataDog/datadog-operator#3965). Remove once the generated rules above include them. */}}
+- apiGroups:
+  - kai.scheduler
+  - kueue.x-k8s.io
+  resources:
+  - topologies
+  verbs:
+  - list
+  - watch
 {{- if .Values.datadogAgentInternal.enabled }}
 - apiGroups:
   - datadoghq.com
