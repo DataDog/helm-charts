@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.288.1
+
+* Split the Agent Data Plane default into named steps (`data-plane-default-allowed` and `data-plane-has-active-pipeline`), mirroring how the Datadog Operator now resolves its Data Plane default. No change in behavior.
+
 ## 3.288.0
 
 * Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (Workload Identity Federation, audience `datadog/<orgUUID>`). Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`: the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
