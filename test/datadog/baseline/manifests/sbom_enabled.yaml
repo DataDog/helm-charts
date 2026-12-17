@@ -2194,7 +2194,7 @@ spec:
             - name: DD_SBOM_HOST_ENABLED
               value: "true"
             - name: HOST_ROOT
-              value: /host
+              value: /host/root
             - name: DD_SBOM_HOST_ANALYZERS
               value: os languages
             - name: DD_KUBELET_CORE_CHECK_ENABLED
@@ -2300,15 +2300,11 @@ spec:
             - mountPath: /host/var/lib/containers
               name: host-crio-dir
               readOnly: true
-            - mountPath: /host/var/lib/apk
-              name: host-apk-dir
+            - mountPath: /host/root
+              mountPropagation: None
+              name: hostroot
               readOnly: true
-            - mountPath: /host/var/lib/dpkg
-              name: host-dpkg-dir
-              readOnly: true
-            - mountPath: /host/var/lib/rpm
-              name: host-rpm-dir
-              readOnly: true
+              recursiveReadOnly: IfPossible
             - mountPath: /host/etc/redhat-release
               name: etc-redhat-release
               readOnly: true
@@ -2865,6 +2861,9 @@ spec:
             path: /etc/passwd
           name: passwd
         - hostPath:
+            path: /
+          name: hostroot
+        - hostPath:
             path: /var/lib/containerd
           name: host-containerd-dir
         - hostPath:
@@ -2873,15 +2872,6 @@ spec:
         - hostPath:
             path: /var/lib/containers
           name: host-crio-dir
-        - hostPath:
-            path: /var/lib/apk
-          name: host-apk-dir
-        - hostPath:
-            path: /var/lib/dpkg
-          name: host-dpkg-dir
-        - hostPath:
-            path: /var/lib/rpm
-          name: host-rpm-dir
         - hostPath:
             path: /var/run
           name: runtimesocketdir

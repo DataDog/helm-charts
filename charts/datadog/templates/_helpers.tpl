@@ -2165,6 +2165,37 @@ Create RBACs for custom resources
 {{- end -}}
 
 {{/*
+  Return true if the core agent container mounts the host root at /host/root for host SBOM.
+  Values that mount /host/root themselves through agents.volumeMounts keep their mount.
+*/}}
+{{- define "should-mount-host-root-for-sbom-host" -}}
+  {{- $mounted := false -}}
+  {{- range (default list .Values.agents.volumeMounts) -}}
+    {{- if eq (clean (toString (default "" .mountPath))) "/host/root" -}}
+      {{- $mounted = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq (include "should-enable-sbom-host-fs-collection" .) "true") (not $mounted) -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the values define a volume named hostroot through agents.volumes.
+*/}}
+{{- define "agents-volumes-define-hostroot" -}}
+  {{- $found := false -}}
+  {{- range (default list .Values.agents.volumes) -}}
+    {{- if eq (toString (default "" .name)) "hostroot" -}}
+      {{- $found = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $found -}}
+{{- end -}}
+
+{{/*
   Return true if SBOM enrichment "package in use" runtime detection is enabled
 */}}
 {{- define "should-enable-sbom-enrichment-usage" -}}
