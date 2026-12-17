@@ -12,7 +12,7 @@
 {{- $version = "6.55.1" -}}
 {{- end -}}
 {{- if and (eq $length 1) (or (eq $version "7") (eq $version "latest")) -}}
-{{- $version = "7.86.1" -}}
+{{- $version = "7.86.2" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -25,7 +25,7 @@
 {{- $version := .Values.clusterChecksRunner.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.1" -}}
+{{- $version = "7.86.2" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -37,7 +37,7 @@
 {{- $version := .Values.clusterAgent.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.1" -}}
+{{- $version = "7.86.2" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -2162,6 +2162,37 @@ Create RBACs for custom resources
   {{- else -}}
     false
   {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the core agent container mounts the host root at /host/root for host SBOM.
+  Values that mount /host/root themselves through agents.volumeMounts keep their mount.
+*/}}
+{{- define "should-mount-host-root-for-sbom-host" -}}
+  {{- $mounted := false -}}
+  {{- range (default list .Values.agents.volumeMounts) -}}
+    {{- if eq (clean (toString (default "" .mountPath))) "/host/root" -}}
+      {{- $mounted = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq (include "should-enable-sbom-host-fs-collection" .) "true") (not $mounted) -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the values define a volume named hostroot through agents.volumes.
+*/}}
+{{- define "agents-volumes-define-hostroot" -}}
+  {{- $found := false -}}
+  {{- range (default list .Values.agents.volumes) -}}
+    {{- if eq (toString (default "" .name)) "hostroot" -}}
+      {{- $found = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $found -}}
 {{- end -}}
 
 {{/*

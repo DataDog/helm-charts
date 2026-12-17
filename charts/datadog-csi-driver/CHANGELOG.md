@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+* Update the Datadog CSI Driver image from `1.4.0` to `1.6.6`.
+
 ## 0.19.0
 
 * Updated csi registrar version from 2.0.1 to v2.18.0
