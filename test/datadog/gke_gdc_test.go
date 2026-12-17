@@ -180,6 +180,23 @@ func Test_gdcConfigs(t *testing.T) {
 			errorContains: "Private Action Runner is not supported on GKE Autopilot / GDC environments",
 		},
 		{
+			name: "workload identity rejected",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"agents.image.tag":                 "7.88.0",
+					"datadog.apiKeyExistingSecret":     "datadog-secret",
+					"providers.gke.gdc":                "true",
+					"datadog.workloadIdentity.enabled": "true",
+					"datadog.workloadIdentity.orgUUID": wifOrgUUID,
+				},
+			},
+			errorContains: "datadog.workloadIdentity is not supported on GKE Autopilot or GDC",
+		},
+		{
 			// Packet capture requested without the runner: nothing is added for it.
 			name: "packet capture without private action runner",
 			command: common.HelmCommand{
