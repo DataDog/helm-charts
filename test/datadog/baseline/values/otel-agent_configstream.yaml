@@ -1,0 +1,11 @@
+datadog:
+  apiKeyExistingSecret: datadog-secret
+  appKeyExistingSecret: datadog-secret
+  otelCollector:
+    enabled: true
+  configStream:
+    enabled: true
+
+agents:
+  image:
+    tag: 7.88.0

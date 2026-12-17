@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.288.1
+
+* With `datadog.configStream.enabled` and the OTel collector on, mirror the settings the chart renders only on the OTel Agent container (`DD_OTELCOLLECTOR_INSTALLATION_METHOD`, and in a gateway setup `DD_OTELCOLLECTOR_CONVERTER_FEATURES` and `DD_OTELCOLLECTOR_GATEWAY_DAEMONSET`) onto the Agent container, so config streaming carries them. Only the OTel Agent reads them.
+
 ## 3.288.0
 
 * Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (Workload Identity Federation, audience `datadog/<orgUUID>`). Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`: the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.

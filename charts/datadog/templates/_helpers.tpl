@@ -2781,6 +2781,16 @@ remote containers' verbatim, so nothing here changes what a remote agent compute
 - name: DD_NETWORK_PATH_COLLECTOR_PATHTEST_MAX_PER_MINUTE
   value: {{ .Values.datadog.networkPath.collector.pathtestMaxPerMinute | quote }}
 {{- end }}
+{{- if eq (include "should-enable-otel-agent" .) "true" }}
+- name: DD_OTELCOLLECTOR_INSTALLATION_METHOD
+  value: "kubernetes"
+{{- if .Values.otelAgentGateway.enabled }}
+- name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
+  value: "health_check,zpages,pprof,ddflare,datadog,cumulativetodelta"
+- name: DD_OTELCOLLECTOR_GATEWAY_DAEMONSET
+  value: "true"
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end -}}
 
