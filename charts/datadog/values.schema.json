@@ -21,17 +21,6 @@
             }
           }
         },
-        "dynamicInstrumentationGo": {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "type": [
-                "boolean",
-                "null"
-              ]
-            }
-          }
-        },
         "instrumentationCrd": {
           "type": "object",
           "properties": {

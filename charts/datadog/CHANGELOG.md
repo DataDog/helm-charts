@@ -1,8 +1,8 @@
 # Datadog changelog
 
-## 3.288.0
+## 3.287.2
 
-* Leave `datadog.dynamicInstrumentationGo.enabled` unset by default instead of writing `dynamic_instrumentation.enabled: false` into `system-probe.yaml`. Unset or `null` now delegates DI behavior to the Agent; explicit `true` and `false` keep their existing behavior. Set `false` to keep DI explicitly disabled. This change does not by itself start system-probe or add the DI cache volume. Upgrades using `--reuse-values` or an exported full values file can retain the old `false`; explicitly set the value to `null` to adopt the Agent-managed behavior.
+* Default `datadog.dynamicInstrumentationGo.enabled` to `null` and omit `dynamic_instrumentation.enabled` from `system-probe.yaml` unless explicitly set. Explicit `true` and `false` keep their existing behavior. Upgrades using `--reuse-values` or an older full values file can retain `false`; set the value to `null` to leave it unset.
 
 ## 3.287.1
 
