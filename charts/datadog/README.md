@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.288.1](https://img.shields.io/badge/Version-3.288.1-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.289.1](https://img.shields.io/badge/Version-3.289.1-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -676,7 +676,7 @@ helm install <RELEASE_NAME> \
 | clusterAgent.nodeSelector | object | `{}` | Allow the Cluster Agent Deployment to be scheduled on selected nodes |
 | clusterAgent.pdb.create | bool | `false` | Enable pod disruption budget for Cluster Agent deployments. |
 | clusterAgent.pdb.maxUnavailable | string | `nil` | Maximum number of pods that can be unavailable during a disruption |
-| clusterAgent.pdb.minAvailable | string | `nil` |  |
+| clusterAgent.pdb.minAvailable | string | `nil` | Minimum number of pods that must remain available during a disruption -- default to 1 |
 | clusterAgent.podAnnotations | object | `{}` | Annotations to add to the cluster-agents's pod(s) |
 | clusterAgent.podSecurity.podSecurityPolicy.create | bool | `false` | If true, create a PodSecurityPolicy resource for Cluster Agent pods |
 | clusterAgent.podSecurity.securityContextConstraints.create | bool | `false` | If true, create a SCC resource for Cluster Agent pods |
