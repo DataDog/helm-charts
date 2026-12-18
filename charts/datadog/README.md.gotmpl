@@ -119,6 +119,12 @@ You can specify the Datadog Cluster Agent token used to secure the communication
 
 ### Upgrading
 
+#### Go Dynamic Instrumentation defaults in 3.289.1
+
+`datadog.dynamicInstrumentationGo.enabled` now defaults to `null`, which omits `dynamic_instrumentation.enabled` from `system-probe.yaml` and uses the Agent's default. Explicit `true` and `false` keep their existing behavior.
+
+Upgrades using `--reuse-values` or an older full values file can retain the previous `false`. Set `datadog.dynamicInstrumentationGo.enabled` to `null` to leave the setting unset, or keep `false` to explicitly disable DI.
+
 #### From 2.x to 3.x
 
 The migration from 2.x to 3.x does not require manual action.

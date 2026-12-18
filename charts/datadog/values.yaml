@@ -1723,8 +1723,8 @@ datadog:
 
 # Configuration related to Dynamic Instrumentation for Go services.
   dynamicInstrumentationGo:
-    # datadog.dynamicInstrumentationGo.enabled -- Enable Dynamic Instrumentation and Live Debugger for Go services.
-    enabled: false
+    # datadog.dynamicInstrumentationGo.enabled -- (bool) Enable Dynamic Instrumentation and Live Debugger for Go services. Omit or set to `null` to use the Agent's default; explicit `true` and `false` override the default.
+    enabled: null
 
   # Configuration related to Workload Autoscaling
   autoscaling:

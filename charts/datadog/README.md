@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.289.0](https://img.shields.io/badge/Version-3.289.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.289.1](https://img.shields.io/badge/Version-3.289.1-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -126,6 +126,12 @@ The Leader Election is enabled by default in the chart for the Cluster Agent. On
 You can specify the Datadog Cluster Agent token used to secure the communication between the Cluster Agent(s) and the Agents with `clusterAgent.token`.
 
 ### Upgrading
+
+#### Go Dynamic Instrumentation defaults in 3.289.1
+
+`datadog.dynamicInstrumentationGo.enabled` now defaults to `null`, which omits `dynamic_instrumentation.enabled` from `system-probe.yaml` and uses the Agent's default. Explicit `true` and `false` keep their existing behavior.
+
+Upgrades using `--reuse-values` or an older full values file can retain the previous `false`. Set `datadog.dynamicInstrumentationGo.enabled` to `null` to leave the setting unset, or keep `false` to explicitly disable DI.
 
 #### From 2.x to 3.x
 
@@ -853,7 +859,7 @@ helm install <RELEASE_NAME> \
 | datadog.dogstatsd.useHostPID | bool | `false` | Run the agent in the host's PID namespace # DEPRECATED: use datadog.useHostPID instead. |
 | datadog.dogstatsd.useHostPort | bool | `false` | Sets the hostPort to the same value of the container port |
 | datadog.dogstatsd.useSocketVolume | bool | `true` | Enable dogstatsd over Unix Domain Socket with an HostVolume |
-| datadog.dynamicInstrumentationGo.enabled | bool | `false` | Enable Dynamic Instrumentation and Live Debugger for Go services. |
+| datadog.dynamicInstrumentationGo.enabled | bool | `nil` | Enable Dynamic Instrumentation and Live Debugger for Go services. Omit or set to `null` to use the Agent's default; explicit `true` and `false` override the default. |
 | datadog.env | list | `[]` | Set environment variables for the node Agents containers only |
 | datadog.envDict | object | `{}` | Set environment variables defined in a dict for node Agents containers only |
 | datadog.envFrom | list | `[]` | Set environment variables for all Agents directly from configMaps and/or secrets |
