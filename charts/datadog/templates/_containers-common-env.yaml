@@ -54,24 +54,8 @@
   value: /var/lib/cloud/data/instance-id
 {{- end }}
 {{- end }}
-{{- $overrides := default dict .sharedEnvOverrides }}
-{{- if $overrides }}
-  {{- $env := list }}
-  {{- range .Values.datadog.env }}
-    {{- if not (hasKey $overrides .name) }}
-      {{- $env = append $env . }}
-    {{- end }}
-  {{- end }}
-  {{- $envDict := deepCopy (default dict .Values.datadog.envDict) }}
-  {{- range $name := keys $overrides }}
-    {{- $_ := unset $envDict $name }}
-  {{- end }}
-  {{- include "additional-env-entries" $env }}
-  {{- include "additional-env-dict-entries" $envDict }}
-{{- else }}
-  {{- include "additional-env-entries" .Values.datadog.env }}
-  {{- include "additional-env-dict-entries" .Values.datadog.envDict }}
-{{- end }}
+{{- include "additional-env-entries" .Values.datadog.env }}
+{{- include "additional-env-dict-entries" .Values.datadog.envDict }}
 {{- if .Values.datadog.acInclude }}
 - name: DD_AC_INCLUDE
   value: {{ .Values.datadog.acInclude | quote }}

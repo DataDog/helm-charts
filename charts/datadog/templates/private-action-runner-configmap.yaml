@@ -10,28 +10,25 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name | quote }}
     app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
     app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- $par := .Values.datadog.privateActionRunner }}
+{{- $settings := dict "enabled" true "self_enroll" $par.selfEnroll }}
+{{- if $par.apiKeyOnlyEnrollment }}
+  {{- $_ := set $settings "api_key_only_enrollment" true }}
+{{- end }}
+{{- if $par.actionsAllowlist }}
+  {{- $_ := set $settings "actions_allowlist" $par.actionsAllowlist }}
+{{- end }}
 data:
+  privateactionrunner-core.yaml: |
+    {{- toYaml (dict "private_action_runner" $settings) | nindent 4 }}
+  {{- if not $par.selfEnroll }}
+    {{- if $par.urn }}
+      {{- $_ := set $settings "urn" $par.urn }}
+    {{- end }}
+    {{- if $par.privateKey }}
+      {{- $_ := set $settings "private_key" $par.privateKey }}
+    {{- end }}
+  {{- end }}
   privateactionrunner.yaml: |
-    private_action_runner:
-      enabled: true
-      {{- if .Values.datadog.privateActionRunner.selfEnroll }}
-      self_enroll: true
-      {{- else }}
-      self_enroll: false
-      {{- if .Values.datadog.privateActionRunner.urn }}
-      urn: {{ .Values.datadog.privateActionRunner.urn | quote }}
-      {{- end }}
-      {{- if .Values.datadog.privateActionRunner.privateKey }}
-      private_key: {{ .Values.datadog.privateActionRunner.privateKey | quote }}
-      {{- end }}
-      {{- end }}
-      {{- if .Values.datadog.privateActionRunner.apiKeyOnlyEnrollment }}
-      api_key_only_enrollment: true
-      {{- end }}
-      {{- if .Values.datadog.privateActionRunner.actionsAllowlist }}
-      actions_allowlist:
-        {{- range .Values.datadog.privateActionRunner.actionsAllowlist }}
-        - {{ . | quote }}
-        {{- end }}
-      {{- end }}
+    {{- toYaml (dict "private_action_runner" $settings) | nindent 4 }}
 {{- end }}

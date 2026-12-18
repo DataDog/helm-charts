@@ -197,9 +197,7 @@ See the [All configuration options](#all-configuration-options) section to disco
 
 ### Reporting node Private Action Runner settings
 
-On Linux, the Core Agent reports chart settings and supported non-sensitive environment variables from the node Private Action Runner. Explicit runner settings in `agents.containers.privateActionRunner.env` and `envDict` take precedence over shared `datadog.env` and `envDict` entries. Core Agent overrides in `agents.containers.agent.env` and `envDict` take precedence for the Core Agent.
-
-When either container uses `envFrom`, the chart skips reporting defaults for settings that imported values may override. The chart still emits the flags required for split mode. Use explicit `env` or `envDict` entries for non-sensitive settings that the Core Agent should report from runner-specific imports.
+On Linux, the Core Agent loads the non-sensitive node Private Action Runner chart settings. It also mirrors supported overrides from `agents.containers.privateActionRunner.env` and `envDict`. Explicit shared environment settings in `datadog` and Core Agent settings in `agents.containers.agent` take precedence. For runner-specific imports, use explicit `env` or `envDict` entries for settings you want Core Agent to report.
 
 ### Configuring Dogstatsd in the agent
 <a name="dsd-config"></a>
