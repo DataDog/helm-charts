@@ -42,6 +42,16 @@ Setting a value will not change the default defined in the Operator.
     {{- end }}
 {{- end }}
 
+{{- if .Values.previewFleetRollouts }}
+##############################################################################
+####         WARNING: Deprecated parameter previewFleetRollouts.          ####
+##############################################################################
+
+Fleet Automation rollouts for the DatadogAgent were in preview and are now deprecated.
+The `previewFleetRollouts` parameter has no effect and should be removed from your values.
+To keep Remote Configuration enabled, set `remoteConfiguration.enabled: true`.
+{{- end }}
+
 {{- if .Values.clusterRole.kubeletFineGrainedAuthorization }}
 ##############################################################################
 ####               WARNING: Fine-grained authorization flag enabled.      ####
