@@ -6,10 +6,10 @@ metadata:
   name: deployment-metadata-labels-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: deployment-metadata-labels-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -31,8 +31,7 @@ stringData:
     actionsAllowlist:
       - com.datadoghq.kubernetes.core.getPod
       - com.datadoghq.kubernetes.core.listPod
-    httpTimeoutSeconds: 30  
-
+    httpTimeoutSeconds: 30
 ---
 # Source: private-action-runner/templates/role.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -48,7 +47,6 @@ rules:
   verbs:
   - get
   - list
-
 ---
 # Source: private-action-runner/templates/rolebinding.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -64,7 +62,6 @@ subjects:
   - kind: ServiceAccount
     name: deployment-metadata-labels-test-private-action-runner
     namespace: datadog-agent
-
 ---
 # Source: private-action-runner/templates/service.yaml
 apiVersion: v1
@@ -80,7 +77,6 @@ spec:
     - name: http
       port: 9016
       targetPort: 9016
-
 ---
 # Source: private-action-runner/templates/deployment.yaml
 apiVersion: apps/v1
@@ -89,10 +85,10 @@ metadata:
   name: deployment-metadata-labels-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: deployment-metadata-labels-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
     custom-label: custom-value
     environment: production
@@ -106,18 +102,18 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: private-action-runner-1.31.0
+        helm.sh/chart: private-action-runner-1.32.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: deployment-metadata-labels-test
-        app.kubernetes.io/version: "v1.22.2"
+        app.kubernetes.io/version: "v1.22.3"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 19da255870c9c156d7d29f76671d690f6125f307d4d8879a362bdaa22f3c76ac
+        checksum/values: 181afdd44707b56ce7bdced055ff73ba711129a0f607f39df2278e43a9453fd7
     spec:
       serviceAccountName: deployment-metadata-labels-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.2"
+          image: "gcr.io/datadoghq/private-action-runner:v1.22.3"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
