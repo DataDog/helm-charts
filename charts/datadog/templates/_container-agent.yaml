@@ -1,6 +1,7 @@
 {{- define "container-agent" -}}
 {{- $nodePAR := and .Values.datadog.privateActionRunner.enabled (eq .Values.targetSystem "linux") -}}
-{{- $parConfigPath := "/etc/datadog-agent/privateactionrunner-core.yaml" -}}
+{{- $parConfigFile := "privateactionrunner-core.yaml" -}}
+{{- $parConfigPath := printf "%s/%s" (include "datadog.confPath" .) $parConfigFile -}}
 - name: agent
   image: "{{ include "image-path" (dict "root" .Values "image" .Values.agents.image) }}"
   imagePullPolicy: {{ .Values.agents.image.pullPolicy }}
@@ -432,7 +433,7 @@
     {{- if $nodePAR }}
     - name: {{ template "datadog.fullname" . }}-privateactionrunner-config
       mountPath: {{ $parConfigPath }}
-      subPath: privateactionrunner-core.yaml
+      subPath: {{ $parConfigFile }}
       readOnly: true
     {{- end }}
     {{- if and .Values.agents.useConfigMap (eq .Values.targetSystem "linux")}}
