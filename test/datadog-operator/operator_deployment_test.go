@@ -290,6 +290,92 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
+			name: "workloadIdentity is not rendered by default",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.34.0",
+				},
+			},
+			assertions: verifyWorkloadIdentityEnv(nil, nil, nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "workloadIdentity renders the org UUID and region",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                   "1.34.0",
+					"workloadIdentity.enabled":    "true",
+					"workloadIdentity.orgUUID":    "00000000-0000-0000-0000-000000000000",
+					"workloadIdentity.aws.region": "eu-west-1",
+				},
+			},
+			assertions: verifyWorkloadIdentityEnv([]string{"00000000-0000-0000-0000-000000000000"}, []string{"aws"}, []string{"eu-west-1"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "workloadIdentity without a region renders only the org UUID",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                "1.34.0",
+					"workloadIdentity.enabled": "true",
+					"workloadIdentity.orgUUID": "00000000-0000-0000-0000-000000000000",
+				},
+			},
+			assertions: verifyWorkloadIdentityEnv([]string{"00000000-0000-0000-0000-000000000000"}, []string{"aws"}, nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "workloadIdentity env overrides are not duplicated",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                   "1.34.0",
+					"workloadIdentity.enabled":    "true",
+					"workloadIdentity.orgUUID":    "00000000-0000-0000-0000-000000000000",
+					"workloadIdentity.aws.region": "eu-west-1",
+					"env[0].name":                 "DD_DELEGATED_AUTH_ORG_UUID",
+					"env[0].value":                "11111111-1111-1111-1111-111111111111",
+					"env[1].name":                 "DD_DELEGATED_AUTH_AWS_REGION",
+					"env[1].value":                "us-west-2",
+					"env[2].name":                 "DD_DELEGATED_AUTH_PROVIDER",
+					"env[2].value":                "AWS",
+				},
+			},
+			assertions: verifyWorkloadIdentityEnv([]string{"11111111-1111-1111-1111-111111111111"}, []string{"AWS"}, []string{"us-west-2"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "workloadIdentity is not rendered before Operator 1.34.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                "1.33.0",
+					"workloadIdentity.enabled": "true",
+					"workloadIdentity.orgUUID": "00000000-0000-0000-0000-000000000000",
+				},
+			},
+			assertions: verifyWorkloadIdentityEnv(nil, nil, nil),
+			skipTest:   SkipTest,
+		},
+		{
 			name: "secret backend options are not rendered by default",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
@@ -677,6 +763,50 @@ func Test_operator_chart_statePolling_invalid(t *testing.T) {
 	assert.ErrorContains(t, err, `statePolling.enabled must be true or false; got "no"`)
 }
 
+func Test_operator_chart_workloadIdentity_requiresOrgUUID(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"workloadIdentity.enabled": "true",
+		},
+	})
+	assert.ErrorContains(t, err, "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true")
+}
+
+func Test_operator_chart_workloadIdentity_rejectsBlankOrgUUID(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"image.tag":                "1.34.0",
+			"workloadIdentity.enabled": "true",
+			"workloadIdentity.orgUUID": "  ",
+		},
+	})
+	assert.ErrorContains(t, err, "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true")
+}
+
+func Test_operator_chart_workloadIdentity_rejectsUnsupportedProvider(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"image.tag":                 "1.34.0",
+			"workloadIdentity.enabled":  "true",
+			"workloadIdentity.orgUUID":  "00000000-0000-0000-0000-000000000000",
+			"workloadIdentity.provider": "oidc",
+		},
+	})
+	assert.ErrorContains(t, err, `workloadIdentity.provider "oidc" is not supported, supported values: "aws"`)
+}
+
 func verifyDeployment(t *testing.T, manifest string) {
 	var deployment appsv1.Deployment
 	common.Unmarshal(t, manifest, &deployment)
@@ -771,6 +901,14 @@ func verifyEnvValues(name string, expected []string) func(t *testing.T, manifest
 }
 
 // verifySecretBackendArgs checks the secret-generic-connector and secret reference args, in order.
+func verifyWorkloadIdentityEnv(orgUUID, provider, region []string) func(t *testing.T, manifest string) {
+	return func(t *testing.T, manifest string) {
+		verifyEnvValues("DD_DELEGATED_AUTH_ORG_UUID", orgUUID)(t, manifest)
+		verifyEnvValues("DD_DELEGATED_AUTH_PROVIDER", provider)(t, manifest)
+		verifyEnvValues("DD_DELEGATED_AUTH_AWS_REGION", region)(t, manifest)
+	}
+}
+
 func verifySecretBackendArgs(expected []string) func(t *testing.T, manifest string) {
 	prefixes := []string{"-secretBackendType=", "-secretBackendConfig=", "-secretAllowedNamespaces=", "-resourceSecretReferencesEnabled="}
 	return func(t *testing.T, manifest string) {

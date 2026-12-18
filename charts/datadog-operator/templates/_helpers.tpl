@@ -231,3 +231,52 @@ Return "true" if .Values.env already sets DD_STATE_POLLING_ENABLED.
 {{- end -}}
 {{- $found -}}
 {{- end -}}
+
+{{/*
+Return "true" if .Values.env already sets the env var named by the second argument.
+*/}}
+{{- define "env-sets" -}}
+{{- $root := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $found := false -}}
+{{- range $root.Values.env -}}
+{{- if eq .name $name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- $found -}}
+{{- end -}}
+
+{{/*
+Return "true" if workloadIdentity.enabled is set. Tolerates a missing
+workloadIdentity key (for example, `helm upgrade --reuse-values`). Fails the
+render when orgUUID is missing or the provider is not supported.
+*/}}
+{{- define "workload-identity-provider" -}}
+{{- $wi := .Values.workloadIdentity | default dict -}}
+{{- $wi.provider | default "aws" | toString | trim | lower -}}
+{{- end -}}
+
+{{- define "workload-identity-requested" -}}
+{{- $wi := .Values.workloadIdentity | default dict -}}
+{{- if $wi.enabled -}}
+{{- if not (trim (toString ($wi.orgUUID | default ""))) -}}
+{{- fail "workloadIdentity.orgUUID is required when workloadIdentity.enabled is true" -}}
+{{- end -}}
+{{- $provider := include "workload-identity-provider" . -}}
+{{- if ne $provider "aws" -}}
+{{- fail (printf "workloadIdentity.provider %q is not supported, supported values: \"aws\"" $provider) -}}
+{{- end -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" if the Operator authenticates its API calls with workload
+identity: requested, and supported by the image (Operator 1.34.0+).
+*/}}
+{{- define "workload-identity-enabled" -}}
+{{- and (eq (include "workload-identity-requested" .) "true") (semverCompare ">=1.34.0-0" (include "check-image-tag" .)) -}}
+{{- end -}}

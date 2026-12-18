@@ -147,6 +147,20 @@ spec:
             - name: DD_STATE_POLLING_ENABLED
               value: {{ include "state-polling-enabled" . | quote }}
             {{- end }}
+            {{- if eq (include "workload-identity-enabled" .) "true" }}
+            {{- if ne (include "env-sets" (list . "DD_DELEGATED_AUTH_ORG_UUID")) "true" }}
+            - name: DD_DELEGATED_AUTH_ORG_UUID
+              value: {{ .Values.workloadIdentity.orgUUID | toString | trim | quote }}
+            {{- end }}
+            {{- if ne (include "env-sets" (list . "DD_DELEGATED_AUTH_PROVIDER")) "true" }}
+            - name: DD_DELEGATED_AUTH_PROVIDER
+              value: {{ include "workload-identity-provider" . | quote }}
+            {{- end }}
+            {{- if and .Values.workloadIdentity.aws .Values.workloadIdentity.aws.region (ne (include "env-sets" (list . "DD_DELEGATED_AUTH_AWS_REGION")) "true") }}
+            - name: DD_DELEGATED_AUTH_AWS_REGION
+              value: {{ .Values.workloadIdentity.aws.region | quote }}
+            {{- end }}
+            {{- end }}
             {{- if and (semverCompare ">=1.28.0-0" $version) .Values.untaintController.enabled }}
             {{- if .Values.untaintController.timeout }}
             - name: DD_UNTAINT_CONTROLLER_TIMEOUT
