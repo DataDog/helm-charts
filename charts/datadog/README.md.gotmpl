@@ -188,6 +188,12 @@ helm upgrade -f datadog-values.yaml <RELEASE_NAME> datadog/datadog
 
 See the [All configuration options](#all-configuration-options) section to discover all configuration possibilities in the Datadog chart.
 
+### Reporting node Private Action Runner settings
+
+On Linux, the Core Agent reports chart settings and supported non-sensitive environment variables from the node Private Action Runner. Explicit runner settings in `agents.containers.privateActionRunner.env` and `envDict` take precedence over shared `datadog.env` and `envDict` entries. Core Agent overrides in `agents.containers.agent.env` and `envDict` take precedence for the Core Agent.
+
+When either container uses `envFrom`, the chart skips reporting defaults for settings that imported values may override. The chart still emits the flags required for split mode. Use explicit `env` or `envDict` entries for non-sensitive settings that the Core Agent should report from runner-specific imports.
+
 ### Configuring Dogstatsd in the agent
 <a name="dsd-config"></a>
 The agent will start a server running Dogstatsd in order to process custom metrics sent from your applications. Check out the [official documentation on Dogstatsd](https://docs.datadoghq.com/developers/dogstatsd/?tab=hostagent) for more details.

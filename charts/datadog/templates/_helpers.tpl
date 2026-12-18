@@ -232,17 +232,20 @@ RuntimeClass).
 {{/*
 Return true if the user sets the env var .name on the core agent container through datadog.env,
 datadog.envDict, agents.containers.agent.env or agents.containers.agent.envDict.
+With containerOnly, ignore the shared datadog settings.
 */}}
 {{- define "agent-container-sets-env" -}}
 {{- $values := .root.Values -}}
-{{- $found := false -}}
-{{- range (concat (default list $values.datadog.env) (default list $values.agents.containers.agent.env)) -}}
+{{- $env := default list $values.agents.containers.agent.env -}}
+{{- $found := hasKey (default dict $values.agents.containers.agent.envDict) .name -}}
+{{- if not .containerOnly -}}
+{{- $env = concat (default list $values.datadog.env) $env -}}
+{{- $found = or $found (hasKey (default dict $values.datadog.envDict) .name) -}}
+{{- end -}}
+{{- range $env -}}
 {{- if eq (default "" .name) $.name -}}
 {{- $found = true -}}
 {{- end -}}
-{{- end -}}
-{{- if or (hasKey (default dict $values.datadog.envDict) .name) (hasKey (default dict $values.agents.containers.agent.envDict) .name) -}}
-{{- $found = true -}}
 {{- end -}}
 {{- $found -}}
 {{- end -}}
@@ -2115,44 +2118,69 @@ false
 {{- end -}}
 
 {{/*
-Mirror node runner settings into Core. Keep identity and credentials in the runner.
+Return the non-sensitive node runner settings that Core should render.
 */}}
 {{- define "node-par-core-env" -}}
 {{- $par := .Values.datadog.privateActionRunner -}}
-{{- $env := dict "DD_PRIVATE_ACTION_RUNNER_ENABLED" "true" "DD_PRIVATE_ACTION_RUNNER_SELF_ENROLL" ($par.selfEnroll | toString) -}}
-{{- if $par.apiKeyOnlyEnrollment -}}
-  {{- $_ := set $env "DD_PRIVATE_ACTION_RUNNER_API_KEY_ONLY_ENROLLMENT" "true" -}}
-{{- end -}}
-{{- if $par.actionsAllowlist -}}
-  {{- $_ := set $env "DD_PRIVATE_ACTION_RUNNER_ACTIONS_ALLOWLIST" (join "," $par.actionsAllowlist) -}}
-{{- end -}}
-{{- $runner := .Values.agents.containers.privateActionRunner -}}
-{{- $overrides := dict -}}
-{{- range $runner.env -}}
-  {{- $_ := set $overrides .name (omit . "name") -}}
-{{- end -}}
-{{- $overrides = mergeOverwrite $overrides $runner.envDict -}}
-{{- $excluded := list "API_KEY" "URN" "PRIVATE_KEY" "CREDENTIALS" "OPMS_EXTRA_HEADERS" "SPLIT_ENABLED" "EXTRA_CONFIG_PATH" -}}
-{{- range $name, $value := $overrides -}}
-  {{- if and (hasPrefix "DD_PRIVATE_ACTION_RUNNER_" $name) (not (has (trimPrefix "DD_PRIVATE_ACTION_RUNNER_" $name) $excluded)) -}}
-    {{- if and (kindIs "map" $value) (hasKey (default dict (get $value "valueFrom")) "secretKeyRef") -}}
-      {{- continue -}}
+{{- $env := dict -}}
+{{- if and $par.enabled (eq .Values.targetSystem "linux") -}}
+  {{- $runner := .Values.agents.containers.privateActionRunner -}}
+  {{- $prefix := "DD_PRIVATE_ACTION_RUNNER_" -}}
+  {{- $split := eq (include "node-par-split-enabled" .) "true" -}}
+  {{- /* Rendering cannot inspect envFrom, and explicit env would override the imported values. */ -}}
+  {{- if not (or .Values.datadog.envFrom $runner.envFrom .Values.agents.containers.agent.envFrom) -}}
+    {{- $_ := set $env (print $prefix "ENABLED") "true" -}}
+    {{- $_ := set $env (print $prefix "SELF_ENROLL") ($par.selfEnroll | toString) -}}
+    {{- if $par.apiKeyOnlyEnrollment -}}
+      {{- $_ := set $env (print $prefix "API_KEY_ONLY_ENROLLMENT") "true" -}}
     {{- end -}}
-    {{- if and (kindIs "map" $value) (hasKey $value "value") -}}
-      {{- $_ := set $env $name (dict "value" ($value.value | toString)) -}}
-    {{- else -}}
-      {{- $_ := set $env $name $value -}}
+    {{- if $par.actionsAllowlist -}}
+      {{- $_ := set $env (print $prefix "ACTIONS_ALLOWLIST") (join "," $par.actionsAllowlist) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $split -}}
+    {{- $_ := set $env (print $prefix "ENABLED") "true" -}}
+  {{- end -}}
+  {{- range $name := keys $env -}}
+    {{- if eq (include "agent-container-sets-env" (dict "root" $ "name" $name)) "true" -}}
+      {{- $_ := unset $env $name -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $overrides := dict -}}
+  {{- range $runner.env -}}
+    {{- $_ := set $overrides .name (omit . "name") -}}
+  {{- end -}}
+  {{- range $name, $value := $runner.envDict -}}
+    {{- $_ := set $overrides $name $value -}}
+  {{- end -}}
+  {{- $allowed := list "ENABLED" "SELF_ENROLL" "API_KEY_ONLY_ENROLLMENT" "ACTIONS_ALLOWLIST"
+      "DEFAULT_ACTIONS_ENABLED" "TASK_CONCURRENCY" "TASK_TIMEOUT_SECONDS" "HTTP_TIMEOUT_SECONDS"
+      "HTTP_ALLOWLIST" "HTTP_ALLOW_IMDS_ENDPOINT" "KUBERNETES_ALLOWED_CUSTOM_RESOURCES"
+      "EXECUTOR_SOCKET_PATH" "IDLE_TIMEOUT_SECONDS" "LOG_FILE" "SKIP_CONNECTION_CREATION"
+      "RESTRICTED_SHELL_ALLOWED_COMMANDS" "RESTRICTED_SHELL_ALLOWED_PATHS" "RESTRICTED_SHELL_ALLOWED_SYSTEM_SERVICES"
+      "RESTRICTED_SHELL_DISABLE_DETAILED_TELEMETRY" "RESTRICTED_SHELL_PRIVILEGED_ENABLED"
+      "RESTRICTED_SHELL_PRIVILEGED_SOCKET" "RESTRICTED_SHELL_PRIVILEGED_ELEVATABLE_COMMANDS" -}}
+  {{- range $name, $value := $overrides -}}
+    {{- if and (hasPrefix $prefix $name) (has (trimPrefix $prefix $name) $allowed)
+        (ne (include "agent-container-sets-env" (dict "root" $ "name" $name "containerOnly" true)) "true") -}}
+      {{- $literal := $value -}}
+      {{- if kindIs "map" $value -}}
+        {{- $literal = get $value "value" -}}
+      {{- end -}}
+      {{- if or (hasPrefix "ENC[" (toString $literal))
+          (and (kindIs "map" $value) (hasKey (default dict (get $value "valueFrom")) "secretKeyRef")) -}}
+        {{- if not (and $split (eq $name (print $prefix "ENABLED"))) -}}
+          {{- $_ := unset $env $name -}}
+        {{- end -}}
+      {{- else if and (kindIs "map" $value) (hasKey $value "value") -}}
+        {{- $_ := set $env $name (dict "value" (toString $literal)) -}}
+      {{- else -}}
+        {{- $_ := set $env $name $value -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $core := .Values.agents.containers.agent -}}
-{{- range concat .Values.datadog.env $core.env -}}
-  {{- $_ := unset $env .name -}}
-{{- end -}}
-{{- range $name := keys .Values.datadog.envDict $core.envDict -}}
-  {{- $_ := unset $env $name -}}
-{{- end -}}
-{{- include "additional-env-dict-entries" $env -}}
+{{- toJson $env -}}
 {{- end -}}
 
 {{/*

@@ -79,13 +79,12 @@
         fieldRef:
           fieldPath: metadata.name
     {{- include "jemalloc-disable-env" . | nindent 4 }}
-    {{- include "containers-common-env" . | nindent 4 }}
+    {{- $parEnv := include "node-par-core-env" . | fromJson }}
+    {{- include "containers-common-env" (merge (dict "sharedEnvOverrides" $parEnv) .) | nindent 4 }}
     {{- include "configstream-consumer-env" . | nindent 4 }}
     {{- include "fips-envvar" . | nindent 4 }}
     {{- include "processes-common-envs" . | nindent 4 }}
-    {{- if and .Values.datadog.privateActionRunner.enabled (eq .Values.targetSystem "linux") }}
-    {{- include "node-par-core-env" . | nindent 4 }}
-    {{- end }}
+    {{- include "additional-env-dict-entries" $parEnv | nindent 4 }}
     {{- if eq (include "node-par-split-enabled" .) "true" }}
     - name: DD_PRIVATE_ACTION_RUNNER_SPLIT_ENABLED
       value: "true"
