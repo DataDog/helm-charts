@@ -685,6 +685,179 @@ func Test_ddotCollectorImage(t *testing.T) {
 				verifyOtelImage(t, manifest, "registry.datadoghq.com/agent:7.66.0-full")
 			},
 		},
+		{
+			name: "useStandaloneImage true with non-semver agent tag and doNotCheckTag should use the agent tag",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.tag":                         "custom-build",
+					"agents.image.doNotCheckTag":               "true",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyAgentImage(t, manifest, "registry.datadoghq.com/agent:custom-build")
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/ddot-collector:custom-build")
+			},
+		},
+		{
+			name: "useStandaloneImage true with agent version below 7.67 and doNotCheckTag should use the standalone image",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.tag":                         "7.66.0",
+					"agents.image.doNotCheckTag":               "true",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/ddot-collector:7.66.0")
+			},
+		},
+		{
+			name: "useStandaloneImage true with non-semver -full agent tag and doNotCheckTag should use agent image",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.tag":                         "custom-build-full",
+					"agents.image.doNotCheckTag":               "true",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyAgentImage(t, manifest, "registry.datadoghq.com/agent:custom-build-full")
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/agent:custom-build-full")
+			},
+		},
+		{
+			name: "otelCollector.image.tag overrides the agent tag",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.tag":                         "7.78.0",
+					"datadog.otelCollector.image.tag":          "7.79.0",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyAgentImage(t, manifest, "registry.datadoghq.com/agent:7.78.0")
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/ddot-collector:7.79.0")
+			},
+		},
+		{
+			name: "otelCollector.image.tag below 7.67 should fail",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.tag":                         "7.78.0",
+					"datadog.otelCollector.image.tag":          "7.66.0",
+				},
+			},
+			expectError:  true,
+			errorMessage: "datadog.otelCollector.useStandaloneImage is only supported for agent versions 7.67.0+",
+		},
+		{
+			name: "otelCollector.image repository and non-semver tag with otelCollector.image.doNotCheckTag",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":              "datadog-secret",
+					"datadog.appKeyExistingSecret":              "datadog-secret",
+					"datadog.otelCollector.enabled":             "true",
+					"datadog.otelCollector.useStandaloneImage":  "true",
+					"agents.image.tag":                          "7.78.0",
+					"datadog.otelCollector.image.repository":    "registry.example.com/team/ddot-collector",
+					"datadog.otelCollector.image.tag":           "custom-build",
+					"datadog.otelCollector.image.doNotCheckTag": "true",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyAgentImage(t, manifest, "registry.datadoghq.com/agent:7.78.0")
+				verifyOtelImage(t, manifest, "registry.example.com/team/ddot-collector:custom-build")
+			},
+		},
+		{
+			name: "otelCollector.image.digest takes precedence over the tag",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"agents.image.tag":                         "7.78.0",
+					"datadog.otelCollector.image.digest":       "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/ddot-collector@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+			},
+		},
+		{
+			name: "otelCollector.image.tag 7.78 with FIPS and agent version below 7.78 should use fips image",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":             "datadog-secret",
+					"datadog.appKeyExistingSecret":             "datadog-secret",
+					"datadog.otelCollector.enabled":            "true",
+					"datadog.otelCollector.useStandaloneImage": "true",
+					"useFIPSAgent":                             "true",
+					"agents.image.tag":                         "7.77.0",
+					"datadog.otelCollector.image.tag":          "7.78.0",
+				},
+			},
+			expectError: false,
+			assertion: func(t *testing.T, manifest string) {
+				verifyOtelImage(t, manifest, "registry.datadoghq.com/ddot-collector:7.78.0-fips")
+			},
+		},
 	}
 
 	for _, tt := range tests {
