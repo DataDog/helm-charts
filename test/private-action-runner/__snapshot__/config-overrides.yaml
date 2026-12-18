@@ -6,10 +6,10 @@ metadata:
   name: custom-full-name
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: override-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -33,8 +33,7 @@ stringData:
       - com.datadoghq.kubernetes.core.getPod
       - com.datadoghq.kubernetes.core.listPod
     taskTimeoutSeconds: 25
-    httpTimeoutSeconds: 10  
-
+    httpTimeoutSeconds: 10
 ---
 # Source: private-action-runner/templates/role.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -50,7 +49,6 @@ rules:
   verbs:
   - get
   - list
-
 ---
 # Source: private-action-runner/templates/rolebinding.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -66,7 +64,6 @@ subjects:
   - kind: ServiceAccount
     name: custom-full-name
     namespace: datadog-agent
-
 ---
 # Source: private-action-runner/templates/service.yaml
 apiVersion: v1
@@ -82,7 +79,6 @@ spec:
     - name: http
       port: 9016
       targetPort: 9016
-
 ---
 # Source: private-action-runner/templates/deployment.yaml
 apiVersion: apps/v1
@@ -91,10 +87,10 @@ metadata:
   name: custom-full-name
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: override-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
 spec:
   minReadySeconds: 10
@@ -106,18 +102,18 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: private-action-runner-1.31.0
+        helm.sh/chart: private-action-runner-1.32.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: override-test
-        app.kubernetes.io/version: "v1.22.2"
+        app.kubernetes.io/version: "v1.22.3"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 653ea592f826f80d74f9835707a2934b4518ddbdd4870650c3a2e6093b9e1b90
+        checksum/values: e8f8dda8411c5908cef8276654942078e9ec5094b0f9ffbd5e9d9894ffcd6357
     spec:
       serviceAccountName: custom-full-name
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.2"
+          image: "gcr.io/datadoghq/private-action-runner:v1.22.3"
           imagePullPolicy: Always
           ports:
             - name: http
