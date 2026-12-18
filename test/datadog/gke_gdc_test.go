@@ -45,6 +45,80 @@ func Test_gdcConfigs(t *testing.T) {
 			assertions: verifyDaemonsetGDCConstraints,
 		},
 		{
+			// GDC only runs the core agent container: enabling the OTel Collector renders no otel-agent container, so
+			// no K8S_NODE_NAME env var.
+			name: "otel collector without K8S_NODE_NAME",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":  "datadog-secret",
+					"datadog.appKeyExistingSecret":  "datadog-secret",
+					"agents.image.doNotCheckTag":    "true",
+					"providers.gke.gdc":             "true",
+					"datadog.otelCollector.enabled": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				for _, container := range ds.Spec.Template.Spec.Containers {
+					assert.NotEqual(t, "otel-agent", container.Name, "GDC must not render the otel-agent container")
+					for _, envVar := range container.Env {
+						assert.NotEqual(t, "K8S_NODE_NAME", envVar.Name, "container %q must not get K8S_NODE_NAME in GDC", container.Name)
+					}
+				}
+			},
+		},
+		{
+			// SBOM collection is off on GDC, so the runtime storage volumes stay
+			// out even when the direct scan is requested.
+			name: "sbom container image with direct scan",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret":                    "datadog-secret",
+					"datadog.appKeyExistingSecret":                    "datadog-secret",
+					"agents.image.doNotCheckTag":                      "true",
+					"providers.gke.gdc":                               "true",
+					"datadog.sbom.containerImage.enabled":             "true",
+					"datadog.sbom.containerImage.overlayFSDirectScan": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				assertNoSBOMStorageVolumes(t, manifest)
+			},
+		},
+		{
+			// SBOM collection is off on GDC, so the host root stays out even
+			// when host SBOM is requested.
+			name: "sbom host",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.apiKeyExistingSecret": "datadog-secret",
+					"datadog.appKeyExistingSecret": "datadog-secret",
+					"agents.image.doNotCheckTag":   "true",
+					"providers.gke.gdc":            "true",
+					"datadog.sbom.host.enabled":    "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetGDCConstraints(t, manifest)
+				assertNoHostRootVolume(t, manifest)
+			},
+		},
+		{
 			name: "gpu monitoring with vendor amd",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",
@@ -104,6 +178,23 @@ func Test_gdcConfigs(t *testing.T) {
 				},
 			},
 			errorContains: "Private Action Runner is not supported on GKE Autopilot / GDC environments",
+		},
+		{
+			name: "workload identity rejected",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"agents.image.tag":                 "7.88.0",
+					"datadog.apiKeyExistingSecret":     "datadog-secret",
+					"providers.gke.gdc":                "true",
+					"datadog.workloadIdentity.enabled": "true",
+					"datadog.workloadIdentity.orgUUID": wifOrgUUID,
+				},
+			},
+			errorContains: "datadog.workloadIdentity is not supported on GKE Autopilot or GDC",
 		},
 		{
 			// Packet capture requested without the runner: nothing is added for it.

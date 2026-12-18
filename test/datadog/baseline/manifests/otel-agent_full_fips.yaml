@@ -1629,6 +1629,8 @@ spec:
               value: kubernetes_state
             - name: DD_CONTAINER_LIFECYCLE_ENABLED
               value: "true"
+            - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
+              value: "true"
             - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
               value: "false"
             - name: DD_EXPVAR_PORT
@@ -2030,6 +2032,10 @@ spec:
               value: "5009"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "60"
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: DD_OTELCOLLECTOR_ENABLED
               value: "true"
             - name: DD_OTEL_STANDALONE

@@ -1,4 +1,5 @@
 {{- template "check-dca-version" . }}
+{{- template "check-workload-identity" . }}
 {{- if eq (include "should-deploy-cluster-agent" .) "true" }}
 apiVersion: apps/v1
 kind: Deployment
@@ -179,6 +180,9 @@ spec:
           - name: DD_HEALTH_PORT
           {{- $healthPort := .Values.clusterAgent.healthPort }}
             value: {{ $healthPort | quote }}
+          {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+          {{- include "datadog.workloadIdentity.env" . | nindent 10 }}
+          {{- end }}
           - name: DD_API_KEY
             valueFrom:
               secretKeyRef:
@@ -612,6 +616,18 @@ spec:
             value: {{ .Values.datadog.appsec.injector.processor.service.namespace | quote }}
           {{- end }}
           {{- end }}
+          {{- if eq (include "should-enable-gpu-tracing" .) "true" }}
+          - name: DD_GPU_TRACING_ENABLED
+            value: "true"
+          {{- with .Values.datadog.gpuMonitoring.tracing.ddTraceVersions }}
+          {{- $versions := dict }}
+          {{- range $lang, $version := . }}
+          {{- $_ := set $versions $lang (toString $version) }}
+          {{- end }}
+          - name: DD_GPU_TRACING_TRACER_VERSIONS
+            value: {{ toJson $versions | quote }}
+          {{- end }}
+          {{- end }}
           {{- if eq (include "should-enable-kai-scheduler" .) "true" }}
           - name: DD_CLUSTER_AGENT_KAI_SCHEDULER_ENABLED
             value: "true"
@@ -649,6 +665,9 @@ spec:
 {{ toYaml .Values.clusterAgent.containers.clusterAgent.securityContext | indent 10 }}
 {{- end }}
         volumeMounts:
+          {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+          {{- include "datadog.workloadIdentity.volumeMount" . | nindent 10 }}
+          {{- end }}
           - name: datadogrun
             mountPath: /opt/datadog-agent/run
             readOnly: false
@@ -688,6 +707,9 @@ spec:
           - name: config
             mountPath: /etc/datadog-agent
       volumes:
+        {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+        {{- include "datadog.workloadIdentity.volume" . | nindent 8 }}
+        {{- end }}
         - name: datadogrun
           emptyDir: {}
         - name: varlog

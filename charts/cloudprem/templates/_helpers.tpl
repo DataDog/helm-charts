@@ -206,6 +206,22 @@ storage.k8s.io/v1beta1
 {{- end }}
 
 {{/*
+HPA behavior. `tolerance` is dropped before Kubernetes 1.35, where the API server discards it by default.
+Usage: include "quickwit.hpaBehavior" (dict "behavior" .Values.<component>.autoscaling.behavior "context" .)
+*/}}
+{{- define "quickwit.hpaBehavior" -}}
+{{- $behavior := deepCopy .behavior -}}
+{{- if not (semverCompare ">=1.35-0" .context.Capabilities.KubeVersion.Version) -}}
+{{- range $direction := list "scaleUp" "scaleDown" -}}
+{{- with get $behavior $direction -}}
+{{- $_ := unset . "tolerance" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $behavior -}}
+{{- end }}
+
+{{/*
 Compactor Selector labels
 */}}
 {{- define "quickwit.compactor.selectorLabels" -}}
@@ -459,6 +475,15 @@ List defaults retain their order; map defaults are rendered in key order.
 {{- with $envs -}}
 {{- toYaml . -}}
 {{- end -}}
+{{- end }}
+
+{{- define "quickwit.indexer.blockingRuntimeNumThreads" -}}
+{{- $sizingMap := .Files.Get "sizing-map.yaml" | fromYaml -}}
+{{- $resources := .Values.indexer.resources | default (index $sizingMap .Values.indexer.podSize | default dict).resources | default dict -}}
+{{- $cpu := dig "cpu" (dig "cpu" "" ($resources.limits | default dict)) ($resources.requests | default dict) | toString -}}
+{{- $cores := ternary (divf (trimSuffix "m" $cpu) 1000) (float64 $cpu) (hasSuffix "m" $cpu) -}}
+{{- $threads := mul (ceil $cores) 2 -}}
+{{- if gt $threads 0 }}{{ $threads }}{{ end -}}
 {{- end }}
 
 {{/*

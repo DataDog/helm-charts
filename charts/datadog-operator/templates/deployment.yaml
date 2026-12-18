@@ -143,6 +143,10 @@ spec:
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
               value: {{ $defaultDataPlaneLinuxEnabled | quote }}
             {{- end }}
+            {{- if and (semverCompare ">=1.33.0-0" $version) (ne (include "env-sets-state-polling" .) "true") }}
+            - name: DD_STATE_POLLING_ENABLED
+              value: {{ include "state-polling-enabled" . | quote }}
+            {{- end }}
             {{- if and (semverCompare ">=1.28.0-0" $version) .Values.untaintController.enabled }}
             {{- if .Values.untaintController.timeout }}
             - name: DD_UNTAINT_CONTROLLER_TIMEOUT
@@ -181,6 +185,22 @@ spec:
           {{- end }}
           {{- if .Values.secretBackend.refreshInterval }}
             - "-secretRefreshInterval={{ .Values.secretBackend.refreshInterval }}"
+          {{- end }}
+          {{- if (semverCompare ">=1.32.0-0" $version) }}
+          {{- if .Values.secretBackend.type }}
+            - {{ printf "-secretBackendType=%s" .Values.secretBackend.type | quote }}
+          {{- end }}
+          {{- if .Values.secretBackend.config }}
+            - {{ printf "-secretBackendConfig=%s" (toJson .Values.secretBackend.config) | quote }}
+          {{- end }}
+          {{- end }}
+          {{- if (semverCompare ">=1.34.0-0" $version) }}
+          {{- if .Values.secretBackend.allowedNamespaces }}
+            - {{ printf "-secretAllowedNamespaces=%s" (join "," .Values.secretBackend.allowedNamespaces) | quote }}
+          {{- end }}
+          {{- if (.Values.secretBackend.resourceReferences).enabled }}
+            - "-resourceSecretReferencesEnabled=true"
+          {{- end }}
           {{- end }}
           {{- if and .Values.maximumGoroutines (semverCompare ">=1.0.0-rc.13" $version) }}
             - "-maximumGoroutines={{ .Values.maximumGoroutines }}"

@@ -47,7 +47,7 @@ image:
   # image.repository -- Repository to use for Datadog Operator image
   repository: registry.datadoghq.com/operator
   # image.tag -- Define the Datadog Operator version to use
-  tag: 1.33.0-rc.2
+  tag: 1.33.0-rc.3
   # image.pullPolicy -- Define the pullPolicy for Datadog Operator image
   pullPolicy: IfNotPresent
   # image.doNotCheckTag -- Permit skipping operator image tag compatibility with the chart.
@@ -86,6 +86,15 @@ secretBackend:
   arguments: ""
   # secretBackend.refreshInterval -- Specifies the secret backend refresh interval in seconds.
   refreshInterval:  # 0s
+  # secretBackend.type -- Secret backend type for the embedded secret-generic-connector, for example `k8s.secrets`. `secretBackend.command` takes precedence when both are set. Requires v1.32.0+
+  type: ""
+  # secretBackend.config -- Configuration for the `secretBackend.type` backend, passed to the Operator as JSON. Requires v1.32.0+
+  config: {}
+  # secretBackend.allowedNamespaces -- Namespaces whose Kubernetes Secrets any resource can reference, in addition to its own namespace. Requires `secretBackend.type: k8s.secrets` without `secretBackend.command`, and v1.34.0+
+  allowedNamespaces: []
+  resourceReferences:
+    # secretBackend.resourceReferences.enabled -- Enables `ENC[]` secret references in resources such as DatadogGenericResource. Requires v1.34.0+
+    enabled: false
 datadogAgent:
   # datadogAgent.enabled -- Enables Datadog Agent controller
   enabled: true
@@ -110,6 +119,10 @@ datadogMonitor:
 datadogSLO:
   # datadogSLO.enabled -- Enables the Datadog SLO controller
   enabled: false
+statePolling:
+  # statePolling.enabled -- (bool) Enables periodic live-state polling for DatadogMonitor and DatadogGenericResource (`monitor` and `slo` types) resources. Polling calls the Datadog API on every requeue, which can hit API rate limits and slow down create, update, and delete operations. Sets `DD_STATE_POLLING_ENABLED` on the Operator. When unset, defaults to `true` and the chart displays a warning; the default will change to `false` with Operator 1.34.0. Requires v1.33.0+
+  # @default -- true
+  enabled:
 remoteConfiguration:
   # remoteConfiguration.enabled -- If true, enables Remote Configuration in the Datadog Operator (beta). Requires clusterName, API and App keys to be set.
   enabled: false

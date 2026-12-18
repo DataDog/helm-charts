@@ -191,12 +191,12 @@
     path: /etc/passwd
   name: passwd
 {{- end }}
-{{- if or (and (eq (include "should-enable-system-probe" .) "true") (or .Values.datadog.securityAgent.runtime.enabled .Values.datadog.serviceMonitoring.enabled .Values.datadog.gpuMonitoring.enabled)) (and (eq (include "should-enable-security-agent" .) "true") .Values.datadog.securityAgent.compliance.enabled) (eq (include "should-enable-compliance-in-system-probe" .) "true") }}
+{{- if or (and (eq (include "should-enable-system-probe" .) "true") (or .Values.datadog.securityAgent.runtime.enabled .Values.datadog.serviceMonitoring.enabled .Values.datadog.gpuMonitoring.enabled)) (and (eq (include "should-enable-security-agent" .) "true") .Values.datadog.securityAgent.compliance.enabled) (eq (include "should-enable-compliance-in-system-probe" .) "true") (and (eq (include "should-mount-host-root-for-sbom-host" .) "true") (ne (include "agents-volumes-define-hostroot" .) "true")) }}
 - hostPath:
     path: /
   name: hostroot
 {{- end }}
-{{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport }}
+{{- if eq (include "should-mount-sbom-container-image-storage" .) "true" }}
 - hostPath:
     path: /var/lib/containerd
   name: host-containerd-dir
@@ -206,17 +206,6 @@
 - hostPath:
     path: /var/lib/containers
   name: host-crio-dir
-{{- end }}
-{{- if eq (include "should-enable-sbom-host-fs-collection" .) "true" }}
-- hostPath:
-    path: /var/lib/apk
-  name: host-apk-dir
-- hostPath:
-    path: /var/lib/dpkg
-  name: host-dpkg-dir
-- hostPath:
-    path: /var/lib/rpm
-  name: host-rpm-dir
 {{- end }}
 {{- if and (eq (include "should-add-host-path-for-etc-group" .) "true") (or .Values.datadog.securityAgent.runtime.enabled .Values.datadog.securityAgent.compliance.enabled) }}
 - hostPath:

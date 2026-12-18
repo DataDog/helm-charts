@@ -1775,17 +1775,7 @@ spec:
       app: datadog
   template:
     metadata:
-      annotations:
-        ad.datadoghq.com/agent-data-plane.check_names: '["openmetrics"]'
-        ad.datadoghq.com/agent-data-plane.init_configs: '[{}]'
-        ad.datadoghq.com/agent-data-plane.instances: |
-          [{
-            "prometheus_url":"http://127.0.0.1:5102/metrics",
-            "metrics":["*"],
-            "namespace": "datadog.agent",
-            "send_distribution_buckets": true,
-            "max_returned_metrics": 4000
-          }]
+      annotations: {}
       labels:
         admission.datadoghq.com/enabled: "false"
         agent.datadoghq.com/component: agent
@@ -1908,6 +1898,8 @@ spec:
             - name: DD_IGNORE_AUTOCONF
               value: kubernetes_state
             - name: DD_CONTAINER_LIFECYCLE_ENABLED
+              value: "true"
+            - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
               value: "true"
             - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
               value: "true"
@@ -2170,10 +2162,6 @@ spec:
               value: tcp://0.0.0.0:5100
             - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
               value: tcp://0.0.0.0:5101
-            - name: DD_DATA_PLANE_TELEMETRY_ENABLED
-              value: "true"
-            - name: DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR
-              value: tcp://127.0.0.1:5102
           image: registry.datadoghq.com/agent:7.75.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
@@ -2202,6 +2190,8 @@ spec:
             successThreshold: 1
             timeoutSeconds: 5
           resources: {}
+          securityContext:
+            readOnlyRootFilesystem: true
           volumeMounts:
             - mountPath: /tmp
               name: tmpdir
@@ -2612,7 +2602,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/cluster-agent:7.86.0
+          image: registry.datadoghq.com/cluster-agent:7.86.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2685,7 +2675,7 @@ spec:
           command:
             - cp
             - -rf
-          image: registry.datadoghq.com/cluster-agent:7.86.0
+          image: registry.datadoghq.com/cluster-agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: init-volume
           volumeMounts:

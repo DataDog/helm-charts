@@ -1,4 +1,5 @@
 {{- template "check-version" . }}
+{{- template "check-workload-identity" . }}
 {{- if .Values.agents.enabled }}
 {{- if (or (.Values.datadog.apiKeyExistingSecret) (.Values.datadog.apiKey)) }}
 apiVersion: apps/v1
@@ -75,14 +76,14 @@ spec:
         container.seccomp.security.alpha.kubernetes.io/system-probe: {{ .Values.datadog.systemProbe.seccomp }}
         {{- end }}
         {{- end }}
-        {{- if and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport (semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version) }}
+        {{- if and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-set-sbom-container-image-use-mount" .) "true") (semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version) }}
         container.apparmor.security.beta.kubernetes.io/agent: unconfined
         {{- end }}
         {{- if .Values.providers.gke.autopilot }}  # Workaround for GKE Autopilot bug in versions >= 1.32.2-gke.1182000 and < 1.32.2-gke.1652000.
         autopilot.gke.io/no-connect: "true"
         {{- end }}
-        {{- if eq (include "should-enable-data-plane" .) "true" }}
-        {{- $telemetryApiPort := .Values.agents.containers.agentDataPlane.telemetryApiPort }}
+        {{- if and (eq (include "should-enable-data-plane" .) "true") .Values.datadog.dataPlane.telemetry.enabled }}
+        {{- $telemetryApiPort := include "data-plane-telemetry-port" . }}
         ad.datadoghq.com/agent-data-plane.check_names: '["openmetrics"]'
         ad.datadoghq.com/agent-data-plane.init_configs: '[{}]'
         ad.datadoghq.com/agent-data-plane.instances: |
@@ -192,6 +193,9 @@ spec:
           {{ include "system-probe-init" . | nindent 6 }}
         {{- end }}
       volumes:
+      {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+      {{- include "datadog.workloadIdentity.volume" . | nindent 6 }}
+      {{- end }}
       {{- if (not .Values.providers.gke.autopilot) }}
       - name: auth-token
         emptyDir: {}

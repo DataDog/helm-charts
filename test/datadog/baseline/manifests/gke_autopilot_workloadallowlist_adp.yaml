@@ -2078,16 +2078,6 @@ spec:
   template:
     metadata:
       annotations:
-        ad.datadoghq.com/agent-data-plane.check_names: '["openmetrics"]'
-        ad.datadoghq.com/agent-data-plane.init_configs: '[{}]'
-        ad.datadoghq.com/agent-data-plane.instances: |
-          [{
-            "prometheus_url":"http://127.0.0.1:5102/metrics",
-            "metrics":["*"],
-            "namespace": "datadog.agent",
-            "send_distribution_buckets": true,
-            "max_returned_metrics": 4000
-          }]
         autopilot.gke.io/no-connect: "true"
       labels:
         admission.datadoghq.com/enabled: "false"
@@ -2198,6 +2188,8 @@ spec:
               value: kubernetes_state
             - name: DD_CONTAINER_LIFECYCLE_ENABLED
               value: "true"
+            - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
+              value: "true"
             - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
               value: "true"
             - name: DD_EXPVAR_PORT
@@ -2220,7 +2212,7 @@ spec:
               value: "false"
             - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED
               value: "true"
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2341,7 +2333,7 @@ spec:
               value: INFO
             - name: DD_DOGSTATSD_PORT
               value: "8125"
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: system-probe
           resources:
@@ -2486,11 +2478,7 @@ spec:
               value: tcp://0.0.0.0:5100
             - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
               value: tcp://0.0.0.0:5101
-            - name: DD_DATA_PLANE_TELEMETRY_ENABLED
-              value: "true"
-            - name: DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR
-              value: tcp://127.0.0.1:5102
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 12
@@ -2524,6 +2512,8 @@ spec:
             requests:
               cpu: 100m
               memory: 200Mi
+          securityContext:
+            readOnlyRootFilesystem: true
           volumeMounts:
             - mountPath: /tmp
               name: tmpdir
@@ -2553,7 +2543,7 @@ spec:
           command:
             - bash
             - -c
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources:
@@ -2606,7 +2596,7 @@ spec:
               value: "false"
             - name: DD_PROVIDER_KIND
               value: gke-autopilot
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: init-config
           resources:
@@ -2639,7 +2629,7 @@ spec:
             - cp
             - /etc/config/system-probe-seccomp.json
             - /host/var/lib/kubelet/seccomp/system-probe
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: seccomp-setup
           resources: {}
@@ -2946,7 +2936,7 @@ spec:
                   fieldPath: spec.nodeName
             - name: DD_PROVIDER_KIND
               value: gke-autopilot
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3009,7 +2999,7 @@ spec:
           command:
             - bash
             - -c
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources:
@@ -3028,7 +3018,7 @@ spec:
           command:
             - bash
             - -c
-          image: gcr.io/datadoghq/agent:7.86.0
+          image: gcr.io/datadoghq/agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: init-config
           resources:
@@ -3241,7 +3231,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: gcr.io/datadoghq/cluster-agent:7.86.0
+          image: gcr.io/datadoghq/cluster-agent:7.86.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3320,7 +3310,7 @@ spec:
           command:
             - cp
             - -rf
-          image: gcr.io/datadoghq/cluster-agent:7.86.0
+          image: gcr.io/datadoghq/cluster-agent:7.86.2
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources:

@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 1.3.2
+
+* Update private location image version to `1.77.0`.
+
 ## 1.3.1
 
 * Update private location image version to `1.76.3`.

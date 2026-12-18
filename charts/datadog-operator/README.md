@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.34.0-dev.2](https://img.shields.io/badge/Version-2.34.0--dev.2-informational?style=flat-square) ![AppVersion: 1.33.0-rc.2](https://img.shields.io/badge/AppVersion-1.33.0--rc.2-informational?style=flat-square)
+![Version: 2.34.0-dev.5](https://img.shields.io/badge/Version-2.34.0--dev.5-informational?style=flat-square) ![AppVersion: 1.33.0-rc.3](https://img.shields.io/badge/AppVersion-1.33.0--rc.3-informational?style=flat-square)
 
 ## Values
 
@@ -47,7 +47,7 @@
 | image.doNotCheckTag | bool | `false` | Permit skipping operator image tag compatibility with the chart. |
 | image.pullPolicy | string | `"IfNotPresent"` | Define the pullPolicy for Datadog Operator image |
 | image.repository | string | `"registry.datadoghq.com/operator"` | Repository to use for Datadog Operator image |
-| image.tag | string | `"1.33.0-rc.2"` | Define the Datadog Operator version to use |
+| image.tag | string | `"1.33.0-rc.3"` | Define the Datadog Operator version to use |
 | imagePullSecrets | list | `[]` | Datadog Operator repository pullSecret (ex: specify docker registry credentials) |
 | installCRDs | bool | `true` | Set to true to deploy the Datadog's CRDs |
 | introspection.enabled | bool | `false` | If true, enables introspection feature (beta). Requires v1.4.0+ |
@@ -65,14 +65,19 @@
 | remoteConfiguration.enabled | bool | `false` | If true, enables Remote Configuration in the Datadog Operator (beta). Requires clusterName, API and App keys to be set. |
 | replicaCount | int | `1` | Number of instances of Datadog Operator |
 | resources | object | `{}` | Set resources requests/limits for Datadog Operator PODs |
+| secretBackend.allowedNamespaces | list | `[]` | Namespaces whose Kubernetes Secrets any resource can reference, in addition to its own namespace. Requires `secretBackend.type: k8s.secrets` without `secretBackend.command`, and v1.34.0+ |
 | secretBackend.arguments | string | `""` | Specifies the space-separated arguments passed to the command that implements the secret backend api |
 | secretBackend.command | string | `""` | Specifies the path to the command that implements the secret backend api |
+| secretBackend.config | object | `{}` | Configuration for the `secretBackend.type` backend, passed to the Operator as JSON. Requires v1.32.0+ |
 | secretBackend.refreshInterval | string | `nil` | Specifies the secret backend refresh interval in seconds. |
+| secretBackend.resourceReferences.enabled | bool | `false` | Enables `ENC[]` secret references in resources such as DatadogGenericResource. Requires v1.34.0+ |
+| secretBackend.type | string | `""` | Secret backend type for the embedded secret-generic-connector, for example `k8s.secrets`. `secretBackend.command` takes precedence when both are set. Requires v1.32.0+ |
 | serviceAccount.annotations | object | `{}` | Allows setting additional annotations for service account |
 | serviceAccount.automountServiceAccountToken | bool | `true` | Specifies whether the service account token should be automatically mounted |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
 | serviceAccount.name | string | `nil` | The name of the service account to use. If not set name is generated using the fullname template |
 | site | string | `nil` | The site of the Datadog intake to send data to (documentation: https://docs.datadoghq.com/getting_started/site/) |
+| statePolling.enabled | bool | true | Enables periodic live-state polling for DatadogMonitor and DatadogGenericResource (`monitor` and `slo` types) resources. Polling calls the Datadog API on every requeue, which can hit API rate limits and slow down create, update, and delete operations. Sets `DD_STATE_POLLING_ENABLED` on the Operator. When unset, defaults to `true` and the chart displays a warning; the default will change to `false` with Operator 1.34.0. Requires v1.33.0+ |
 | supportExtendedDaemonset | string | `"false"` | If true, supports using ExtendedDaemonSet CRD |
 | tolerations | list | `[]` | Allows to schedule Datadog Operator on tainted nodes |
 | untaintController.enabled | bool | `false` | Enables the Untaint controller, which removes the `agent.datadoghq.com/not-ready=presence:NoSchedule` startup taint from nodes once the Agent is ready. Grants the operator `patch` permission on nodes. Requires v1.28.0+ |

@@ -103,6 +103,9 @@ metadata:
     {{- end }}
 spec:
   type: {{ .Values.indexer.serviceType | default .Values.service.type }}
+  {{- if .Values.indexer.serviceTrafficDistribution }}
+  trafficDistribution: {{ .Values.indexer.serviceTrafficDistribution }}
+  {{- end }}
   {{- if .Values.service.ipFamilyPolicy }}
   ipFamilyPolicy: {{ .Values.service.ipFamilyPolicy }}
   {{- end }}
