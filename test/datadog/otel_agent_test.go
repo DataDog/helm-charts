@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 
 	"github.com/DataDog/helm-charts/test/common"
 )
@@ -1105,6 +1106,104 @@ func Test_otelAgentK8sNodeName(t *testing.T) {
 				}
 			}
 			assert.Equal(t, 1, count, "K8S_NODE_NAME must be defined once in the otel-agent container")
+		})
+	}
+}
+
+func Test_ddotCollectorImageOverrides(t *testing.T) {
+	const digest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		// otelImage is empty when the provider has no otel-agent container
+		otelImage string
+		ipcSocket bool
+	}{
+		{
+			name:      "collector tag without IPC socket support uses TCP",
+			overrides: map[string]string{"agents.image.tag": "7.86.2", "datadog.otelCollector.image.tag": "7.84.0"},
+			otelImage: "registry.datadoghq.com/ddot-collector:7.84.0",
+		},
+		{
+			name:      "collector tag with IPC socket support uses the socket",
+			overrides: map[string]string{"agents.image.tag": "7.86.2", "datadog.otelCollector.image.tag": "7.85.0"},
+			otelImage: "registry.datadoghq.com/ddot-collector:7.85.0",
+			ipcSocket: true,
+		},
+		{
+			name:      "collector digest applies with a -full agent tag",
+			overrides: map[string]string{"agents.image.tag": "7.86.2-full", "datadog.otelCollector.image.digest": digest},
+			otelImage: "registry.datadoghq.com/ddot-collector@" + digest,
+			ipcSocket: true,
+		},
+		{
+			name: "GKE Autopilot with WorkloadAllowlist",
+			overrides: map[string]string{
+				"providers.gke.autopilot":           "true",
+				"datadog.envDict.HELM_FORCE_RENDER": "true",
+				"datadog.otelCollector.image.tag":   "7.80.0",
+			},
+			otelImage: "gcr.io/datadoghq/ddot-collector:7.80.0",
+		},
+		{
+			name: "GKE Autopilot without WorkloadAllowlist",
+			overrides: map[string]string{
+				"providers.gke.autopilot":           "true",
+				"datadog.envDict.HELM_FORCE_RENDER": "false",
+				"datadog.otelCollector.image.tag":   "7.80.0",
+			},
+			otelImage: "gcr.io/datadoghq/ddot-collector:7.80.0",
+		},
+		{
+			name:      "GKE GDC has no otel-agent container",
+			overrides: map[string]string{"providers.gke.gdc": "true", "datadog.otelCollector.image.tag": "7.80.0"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides := map[string]string{
+				"datadog.apiKeyExistingSecret":             "datadog-secret",
+				"datadog.appKeyExistingSecret":             "datadog-secret",
+				"datadog.otelCollector.enabled":            "true",
+				"datadog.otelCollector.useStandaloneImage": "true",
+			}
+			for key, value := range tt.overrides {
+				overrides[key] = value
+			}
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides:   overrides,
+			})
+			if !assert.NoError(t, err) {
+				return
+			}
+
+			var daemonset appsv1.DaemonSet
+			common.Unmarshal(t, manifest, &daemonset)
+			otelAgent, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, "otel-agent")
+			assert.Equal(t, tt.otelImage != "", ok)
+			if !ok {
+				return
+			}
+			assert.Equal(t, tt.otelImage, otelAgent.Image)
+
+			// the Agent and the collector have to agree on the IPC transport
+			coreAgent, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, "agent")
+			assert.True(t, ok)
+			for _, container := range []corev1.Container{coreAgent, otelAgent} {
+				env := map[string]string{}
+				for _, variable := range container.Env {
+					env[variable.Name] = variable.Value
+				}
+				_, useSocket := env[DDAgentIpcUseSocket]
+				_, usePort := env[DDAgentIpcPort]
+				assert.Equal(t, tt.ipcSocket, useSocket, container.Name)
+				assert.Equal(t, !tt.ipcSocket, usePort, container.Name)
+			}
 		})
 	}
 }

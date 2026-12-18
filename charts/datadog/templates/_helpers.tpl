@@ -162,8 +162,24 @@ to support it.
 false
 {{- else if .Values.agents.image.doNotCheckTag -}}
 true
+{{- else if eq (include "ddot-collector-lacks-ipc-socket" .) "true" -}}
+false
 {{- else if semverCompare ">=7.85.0-0" (include "get-agent-version" .) -}}
 true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Whether `datadog.otelCollector.image.tag` selects a standalone ddot-collector too old for the Agent IPC socket.
+The containers have to agree on the transport, so the Agent then uses TCP too.
+*/}}
+{{- define "ddot-collector-lacks-ipc-socket" -}}
+{{- $collector := .Values.datadog.otelCollector -}}
+{{- $override := $collector.image | default dict -}}
+{{- if and $collector.enabled $collector.useStandaloneImage $override.tag (not $override.doNotCheckTag) -}}
+{{- semverCompare "<7.85.0-0" (include "get-agent-version" (dict "Values" (dict "agents" (dict "image" (dict "tag" ($override.tag | toString)))))) -}}
 {{- else -}}
 false
 {{- end -}}
@@ -1105,7 +1121,7 @@ images whose tag isn't a version.
     Edge case: Setting `7.X.Y-full` in `agents.image.tag` is not recommended, but is supported, for versions < 7.67.0,
     and for custom images with `doNotCheckTag`
     */}}
-    {{- if and (not $override.tag) (hasSuffix "-full" $agentTag) -}}
+    {{- if and (not $override.tag) (not $override.digest) (hasSuffix "-full" $agentTag) -}}
       {{- if or $doNotCheckTag (semverCompare "<7.67.0" $version) -}}
         {{ include "image-path" (dict "root" .Values "image" .Values.agents.image) }}
       {{- else -}}
