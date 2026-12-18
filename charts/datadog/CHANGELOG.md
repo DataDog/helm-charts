@@ -1,5 +1,10 @@
 # Datadog changelog
 
+## 3.290.0
+
+* Honor `agents.image.doNotCheckTag` in the image of the DaemonSet `otel-agent` container when `datadog.otelCollector.useStandaloneImage` is true. The `7.67.0` version checks ran even when it was set, so a custom Agent image whose tag isn't a version failed to render ([#3011](https://github.com/DataDog/helm-charts/issues/3011)). With `doNotCheckTag`, an `agents.image.tag` ending in `-full` uses the Agent image, as for Agents before 7.67.0.
+* Add `datadog.otelCollector.image` (`name`, `tag`, `digest`, `repository`, `doNotCheckTag`) to override the `ddot-collector` image of the DaemonSet `otel-agent` container, as `otelAgentGateway.image` does for the gateway. It's only used when `datadog.otelCollector.useStandaloneImage` is true, and the tag still defaults to `agents.image.tag`, so the rendered image doesn't change unless it's set. A `tag` below 7.85.0 makes the containers use TCP rather than the Agent IPC socket, and a `digest` also applies when `agents.image.tag` ends in `-full`.
+
 ## 3.289.0
 
 * Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.

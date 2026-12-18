@@ -1,0 +1,14 @@
+targetSystem: "linux"
+agents:
+  image:
+    doNotCheckTag: true
+datadog:
+  apiKey: "00000000000000000000000000000000"
+  appKey: "0000000000000000000000000000000000000000"
+  kubelet:
+    tlsVerify: false
+  otelCollector:
+    enabled: true
+    useStandaloneImage: true
+    image:
+      repository: registry.datadoghq.com/ddot-collector

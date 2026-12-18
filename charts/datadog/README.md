@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.289.0](https://img.shields.io/badge/Version-3.289.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.290.0](https://img.shields.io/badge/Version-3.290.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -975,11 +975,16 @@ helm install <RELEASE_NAME> \
 | datadog.otelCollector.configMap.name | string | `nil` | Name of the existing ConfigMap that contains the DDOT Collector configuration |
 | datadog.otelCollector.enabled | bool | `false` | Enable the OTel Collector |
 | datadog.otelCollector.featureGates | string | `nil` | Feature gates to pass to OTel collector, as a comma separated list |
+| datadog.otelCollector.image.digest | string | `""` | Override the DDOT Collector image digest, takes precedence over tag if specified. Only used when `datadog.otelCollector.useStandaloneImage` is true |
+| datadog.otelCollector.image.doNotCheckTag | string | `nil` | Skip the version and chart compatibility check of the DDOT Collector image (`agents.image.doNotCheckTag` skips it too) |
+| datadog.otelCollector.image.name | string | `"ddot-collector"` | DDOT Collector image name to use (relative to `registry`). Only used when `datadog.otelCollector.useStandaloneImage` is true |
+| datadog.otelCollector.image.repository | string | `nil` | Override the DDOT Collector image repository to override default registry. Only used when `datadog.otelCollector.useStandaloneImage` is true |
+| datadog.otelCollector.image.tag | string | `""` | Override the DDOT Collector image tag. Defaults to `agents.image.tag`. Only used when `datadog.otelCollector.useStandaloneImage` is true |
 | datadog.otelCollector.logs.enabled | bool | `false` | Enable logs support in the OTel Collector. If true, checks OTel Collector config for file_log receiver (or its deprecated name filelog) and mounts additional volumes to collect containers and pods logs. |
 | datadog.otelCollector.ports | list | `[{"containerPort":"4317","name":"otel-grpc","protocol":"TCP"},{"containerPort":"4318","name":"otel-http","protocol":"TCP"}]` | Ports that OTel Collector is listening on |
 | datadog.otelCollector.rbac.create | bool | `true` | If true, check OTel Collector config for k8s_attributes processor (or its deprecated name k8sattributes) and create required ClusterRole to access Kubernetes API |
 | datadog.otelCollector.rbac.rules | list | `[]` | A set of additional RBAC rules to apply to OTel Collector's ClusterRole |
-| datadog.otelCollector.useStandaloneImage | bool | `true` | If true, the OTel Collector will use the `ddot-collector` image instead of the `agent` image The tag is retrieved from the `agents.image.tag` value. This is only supported for agent versions 7.67.0+ If set to false, you will need to set `agents.image.tagSuffix` to `full` |
+| datadog.otelCollector.useStandaloneImage | bool | `true` | If true, the OTel Collector will use the `ddot-collector` image instead of the `agent` image The tag is retrieved from the `agents.image.tag` value, unless `datadog.otelCollector.image.tag` is set. This is only supported for agent versions 7.67.0+ If set to false, you will need to set `agents.image.tagSuffix` to `full` |
 | datadog.otlp.logs.enabled | bool | `false` | Enable logs support in the OTLP ingest endpoint |
 | datadog.otlp.receiver.protocols.grpc.enabled | bool | `false` | Enable the OTLP/gRPC endpoint |
 | datadog.otlp.receiver.protocols.grpc.endpoint | string | `"0.0.0.0:4317"` | OTLP/gRPC endpoint |

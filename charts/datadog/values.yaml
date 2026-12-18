@@ -982,10 +982,34 @@ datadog:
     # datadog.otelCollector.featureGates -- Feature gates to pass to OTel collector, as a comma separated list
     featureGates: null
     # datadog.otelCollector.useStandaloneImage -- If true, the OTel Collector will use the `ddot-collector` image instead of the `agent` image
-    # The tag is retrieved from the `agents.image.tag` value.
+    # The tag is retrieved from the `agents.image.tag` value, unless `datadog.otelCollector.image.tag` is set.
     # This is only supported for agent versions 7.67.0+
     # If set to false, you will need to set `agents.image.tagSuffix` to `full`
     useStandaloneImage: true
+
+    ## Allow to override the ddot-collector image used by the otel-agent container of the node Agent DaemonSet
+    ## Only used when datadog.otelCollector.useStandaloneImage is true
+    image:
+      # datadog.otelCollector.image.name -- DDOT Collector image name to use (relative to `registry`). Only used when `datadog.otelCollector.useStandaloneImage` is true
+      name: ddot-collector
+
+      # datadog.otelCollector.image.tag -- Override the DDOT Collector image tag. Defaults to `agents.image.tag`. Only used when `datadog.otelCollector.useStandaloneImage` is true
+      tag: ""
+
+      # datadog.otelCollector.image.digest -- Override the DDOT Collector image digest, takes precedence over tag if specified. Only used when `datadog.otelCollector.useStandaloneImage` is true
+      digest: ""
+
+      # datadog.otelCollector.image.repository -- Override the DDOT Collector image repository to override default registry. Only used when `datadog.otelCollector.useStandaloneImage` is true
+      repository:
+
+      # datadog.otelCollector.image.doNotCheckTag -- Skip the version and chart compatibility check of the DDOT Collector image (`agents.image.doNotCheckTag` skips it too)
+
+      ## By default, the DDOT Collector version (datadog.otelCollector.image.tag, or else agents.image.tag)
+      ## is checked for compatibility with the version of the chart.
+      ## This boolean permits completely skipping this check.
+      ## This is useful, for example, for custom tags that are not
+      ## respecting semantic versioning.
+      doNotCheckTag:  # false
 
     ## Provide OTel Collector RBAC configuration
     rbac:

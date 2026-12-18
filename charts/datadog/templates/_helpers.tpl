@@ -162,8 +162,24 @@ to support it.
 false
 {{- else if .Values.agents.image.doNotCheckTag -}}
 true
+{{- else if eq (include "ddot-collector-lacks-ipc-socket" .) "true" -}}
+false
 {{- else if semverCompare ">=7.85.0-0" (include "get-agent-version" .) -}}
 true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Whether `datadog.otelCollector.image.tag` selects a standalone ddot-collector too old for the Agent IPC socket.
+The containers have to agree on the transport, so the Agent then uses TCP too.
+*/}}
+{{- define "ddot-collector-lacks-ipc-socket" -}}
+{{- $collector := .Values.datadog.otelCollector -}}
+{{- $override := $collector.image | default dict -}}
+{{- if and $collector.enabled $collector.useStandaloneImage $override.tag (not $override.doNotCheckTag) -}}
+{{- semverCompare "<7.85.0-0" (include "get-agent-version" (dict "Values" (dict "agents" (dict "image" (dict "tag" ($override.tag | toString)))))) -}}
 {{- else -}}
 false
 {{- end -}}
@@ -1086,16 +1102,27 @@ Return a remote image path based on `.Values` (passed as root) and `.` (any `.im
 
 {{/*
 Return a remote otel-agent based on `.Values` (passed as .)
+`datadog.otelCollector.image` overrides the standalone ddot-collector image; its tag defaults to `agents.image.tag`.
+`agents.image.doNotCheckTag` or `datadog.otelCollector.image.doNotCheckTag` skips the version checks, for custom
+images whose tag isn't a version.
 */}}
 {{- define "ddot-collector-image" -}}
   {{- if .Values.datadog.otelCollector.useStandaloneImage -}}
-    {{/*
-    Edge case: Setting `7.X.Y-full` in `agents.image.tag` is not recommended, but is supported, for versions < 7.67.0
-    */}}
+    {{- $override := .Values.datadog.otelCollector.image | default dict -}}
+    {{- $doNotCheckTag := or .Values.agents.image.doNotCheckTag $override.doNotCheckTag -}}
     {{- $agentTag := .Values.agents.image.tag | toString -}}
-    {{- if hasSuffix "-full" $agentTag -}}
-      {{/* `get-agent-version` strips the `-full` suffix and resolves floating tags, so this compares on a clean version. */}}
-      {{- if semverCompare "<7.67.0" (include "get-agent-version" .) -}}
+    {{- $tag := $agentTag -}}
+    {{- if $override.tag -}}
+      {{- $tag = $override.tag | toString -}}
+    {{- end -}}
+    {{/* `get-agent-version` strips build-variant suffixes and resolves floating tags, so the guards compare on a clean version. */}}
+    {{- $version := include "get-agent-version" (dict "Values" (dict "agents" (dict "image" (dict "tag" $tag)))) -}}
+    {{/*
+    Edge case: Setting `7.X.Y-full` in `agents.image.tag` is not recommended, but is supported, for versions < 7.67.0,
+    and for custom images with `doNotCheckTag`
+    */}}
+    {{- if and (not $override.tag) (not $override.digest) (hasSuffix "-full" $agentTag) -}}
+      {{- if or $doNotCheckTag (semverCompare "<7.67.0" $version) -}}
         {{ include "image-path" (dict "root" .Values "image" .Values.agents.image) }}
       {{- else -}}
         {{- fail "Setting `7.X.Y-full` in `agents.image.tag` with `datadog.otelCollector.useStandaloneImage=true` is not supported for agent versions >= 7.67.0. Options: (1) Remove the `-full` suffix from `agents.image.tag`, or (2) Set `datadog.otelCollector.useStandaloneImage=false`." -}}
@@ -1104,19 +1131,29 @@ Return a remote otel-agent based on `.Values` (passed as .)
       {{/*
       In the normal case, we should use the standalone image for Agent 7.67.0+ or error out
       */}}
-      {{- if semverCompare "<7.67.0" (include "get-agent-version" .) -}}
-        {{- fail "datadog.otelCollector.useStandaloneImage is only supported for agent versions 7.67.0+. Please bump the agent version to 7.67.0+ or set datadog.otelCollector.useStandaloneImage to false and set agents.image.tagSuffix to `-full`" -}}
+      {{- if and (not $doNotCheckTag) (semverCompare "<7.67.0" $version) -}}
+        {{- fail "datadog.otelCollector.useStandaloneImage is only supported for agent versions 7.67.0+. Please bump the agent version to 7.67.0+ or set datadog.otelCollector.useStandaloneImage to false and set agents.image.tagSuffix to `-full`. For a custom image whose tag isn't a version, set agents.image.doNotCheckTag or datadog.otelCollector.image.doNotCheckTag to true." -}}
       {{- end -}}
       {{/*
       Preserve the raw Agent tag so floating tags (e.g. `latest`, `7`) stay in sync with the Agent image.
       `get-agent-version` is only for the semver guards above; using it as the tag would pin floating tags
       to the chart fallback version and produce a mismatched ddot-collector image. The `-jmx` suffix is
-      dropped since the ddot-collector image has no `-jmx` variant.
+      dropped since the ddot-collector image has no `-jmx` variant. A tag set in `datadog.otelCollector.image.tag`
+      is used as is.
       */}}
-      {{- $ddotTag := .Values.agents.image.tag | toString | trimSuffix "-jmx" -}}
-      {{- $ddotImage := dict "name" "ddot-collector" "tag" $ddotTag -}}
-      {{- if and (eq (include "use-fips-images" .Values) "true") (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.78.0" (include "get-agent-version" .)) -}}
-        {{- fail "The standalone FIPS ddot-collector image is not available before 7.78.0. Upgrade agents.image.tag to 7.78.0+, set useFIPSAgent to false, or set agents.image.doNotCheckTag to true." -}}
+      {{- $ddotTag := $tag -}}
+      {{- if not $override.tag -}}
+        {{- $ddotTag = $agentTag | trimSuffix "-jmx" -}}
+      {{- end -}}
+      {{- $ddotImage := dict "name" ($override.name | default "ddot-collector") "tag" $ddotTag -}}
+      {{- if $override.repository -}}
+        {{- $_ := set $ddotImage "repository" $override.repository -}}
+      {{- end -}}
+      {{- if $override.digest -}}
+        {{- $_ := set $ddotImage "digest" $override.digest -}}
+      {{- end -}}
+      {{- if and (eq (include "use-fips-images" .Values) "true") (not $doNotCheckTag) (semverCompare "<7.78.0" $version) -}}
+        {{- fail "The standalone FIPS ddot-collector image is not available before 7.78.0. Upgrade agents.image.tag (or datadog.otelCollector.image.tag) to 7.78.0+, set useFIPSAgent to false, or set agents.image.doNotCheckTag to true." -}}
       {{- else -}}
         {{ include "image-path" (dict "root" .Values "image" $ddotImage) }}
       {{- end -}}
