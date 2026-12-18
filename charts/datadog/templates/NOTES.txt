@@ -392,6 +392,17 @@ It requires `datadog.{{ $scheduler }}.enabled`, `datadog.leaderElection` and Clu
 {{- end }}
 {{- end }}
 
+{{- if and .Values.datadog.gpuTopology.enabled (ne (include "should-enable-gpu-topology" .) "true") }}
+
+#################################################################
+####               WARNING: Configuration notice             ####
+#################################################################
+
+`datadog.gpuTopology.enabled` is ignored, and no `gpu.scheduling.topology.*` metrics are sent.
+It requires `datadog.kueue.enabled` or `datadog.kaiScheduler.enabled`, `datadog.leaderElection` and Cluster Agent 7.88.0 or newer.
+
+{{- end }}
+
 {{- if or .Values.clusterAgent.createPodDisruptionBudget .Values.clusterChecksRunner.createPodDisruptionBudget }}
 
 #################################################################
