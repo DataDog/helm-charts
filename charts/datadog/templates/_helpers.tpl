@@ -2115,6 +2115,47 @@ false
 {{- end -}}
 
 {{/*
+Mirror node PAR env overrides into Core while keeping runner credentials and startup controls local.
+*/}}
+{{- define "node-par-core-env" -}}
+{{- $runner := .Values.agents.containers.privateActionRunner -}}
+{{- $overrides := dict -}}
+{{- range $runner.env -}}
+  {{- $_ := set $overrides .name (omit . "name") -}}
+{{- end -}}
+{{- range $name, $value := $runner.envDict -}}
+  {{- $_ := set $overrides $name $value -}}
+{{- end -}}
+{{- $env := dict -}}
+{{- if eq (include "node-par-split-enabled" .) "true" -}}
+  {{- $_ := set $env "DD_PRIVATE_ACTION_RUNNER_ENABLED" "true" -}}
+{{- end -}}
+{{- range $name, $value := $overrides -}}
+  {{- $setting := trimPrefix "DD_PRIVATE_ACTION_RUNNER_" $name -}}
+  {{- if or (eq $name $setting) (empty $setting) (regexMatch "^(API_KEY|CREDENTIALS|EXTRA_CONFIG_PATH|IDENTITY|OPMS_EXTRA_HEADERS|PAR_DD_URL|PRIVATE_KEY|SPLIT_ENABLED|URN)(_|$)" $setting) -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if kindIs "map" $value -}}
+    {{- if hasKey (default dict $value.valueFrom) "secretKeyRef" -}}
+      {{- continue -}}
+    {{- end -}}
+    {{- if hasKey $value "value" -}}
+      {{- $value = toString $value.value -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not (hasPrefix "ENC[" (toString $value)) -}}
+    {{- $_ := set $env $name $value -}}
+  {{- end -}}
+{{- end -}}
+{{- range $name := keys $env -}}
+  {{- if eq (include "agent-container-sets-env" (dict "root" $ "name" $name)) "true" -}}
+    {{- $_ := unset $env $name -}}
+  {{- end -}}
+{{- end -}}
+{{- include "additional-env-dict-entries" $env -}}
+{{- end -}}
+
+{{/*
 Validate Node Agent Private Action Runner configuration
 */}}
 {{- define "validate-node-private-action-runner-config" -}}

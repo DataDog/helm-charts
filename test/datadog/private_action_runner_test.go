@@ -1,6 +1,7 @@
 package datadog
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -351,6 +352,7 @@ func Test_NodeAgent_PrivateActionRunner_SplitMode(t *testing.T) {
 			"datadog.privateActionRunner.splitEnabled": "true",
 			"datadog.privateActionRunner.selfEnroll":   "true",
 			"agents.terminationGracePeriodSeconds":     "240",
+			"agents.containers.privateActionRunner.envDict.DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY": "3",
 		},
 	})
 	require.NoError(t, err)
@@ -369,6 +371,8 @@ func Test_NodeAgent_PrivateActionRunner_SplitMode(t *testing.T) {
 	require.NotNil(t, agentContainer)
 	assert.Equal(t, "true", selectPAREnvVars(agentContainer.Env)[DDPAREnabled])
 	assert.Equal(t, "true", selectPAREnvVars(agentContainer.Env)[DDPARSplitEnabled])
+	assert.Equal(t, []string{"-E=/etc/datadog-agent/privateactionrunner-core.yaml"}, agentContainer.Args)
+	assert.Contains(t, agentContainer.Env, corev1.EnvVar{Name: "DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY", Value: "3"})
 
 	assert.Equal(t, []string{"/opt/entrypoints/privateactionrunner"}, parContainer.Command)
 	require.NotNil(t, parContainer.ReadinessProbe)
@@ -471,9 +475,73 @@ func Test_NodeAgent_PrivateActionRunner_SplitModeDefault(t *testing.T) {
 				wantCommand = []string{"/opt/entrypoints/privateactionrunner"}
 			}
 			assert.Equal(t, wantCommand, parContainer.Command)
-			assert.Equal(t, wantEnv, selectPAREnvVars(agentContainer.Env)[DDPARSplitEnabled])
+			agentEnv := selectPAREnvVars(agentContainer.Env)
+			assert.Equal(t, wantEnv, agentEnv[DDPAREnabled])
+			assert.Equal(t, wantEnv, agentEnv[DDPARSplitEnabled])
 		})
 	}
+}
+
+func Test_NodeAgent_PrivateActionRunner_MirrorsSettingsIntoCore(t *testing.T) {
+	manifest, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog",
+		ChartPath:   "../../charts/datadog",
+		ShowOnly:    []string{"templates/daemonset.yaml"},
+		Values:      []string{"../../charts/datadog/values.yaml"},
+		Overrides:   map[string]string{"datadog.apiKeyExistingSecret": "datadog-secret"},
+		OverridesJson: map[string]string{
+			"datadog.privateActionRunner": `{"enabled":true,"splitEnabled":false,"selfEnroll":true}`,
+			"datadog.envFrom":             `[{"configMapRef":{"name":"par-settings"}}]`,
+			"datadog.envDict":             `{"DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY":"2","DD_ENV":"test"}`,
+			"agents.containers.privateActionRunner.env": `[
+				{"name":"DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY","value":"3"},
+				{"name":"DD_PRIVATE_ACTION_RUNNER_PAR_DD_URL","value":"https://runner.example"},
+				{"name":"DD_PRIVATE_ACTION_RUNNER_HTTP_TIMEOUT_SECONDS","valueFrom":{"secretKeyRef":{"name":"par-config","key":"timeout"}}},
+				{"name":"DD_PRIVATE_ACTION_RUNNER_IDLE_TIMEOUT_SECONDS","valueFrom":{"secretKeyRef":{"name":"par-config","key":"idle-timeout"}}}
+			]`,
+			"agents.containers.privateActionRunner.envDict": `{
+				"DD_PRIVATE_ACTION_RUNNER_TASK_TIMEOUT_SECONDS":"45",
+				"DD_PRIVATE_ACTION_RUNNER_IDLE_TIMEOUT_SECONDS":{"value":"120"},
+				"DD_PRIVATE_ACTION_RUNNER_CREDENTIALS_VALUES":"dummy-credentials",
+				"DD_PRIVATE_ACTION_RUNNER_IDENTITY_FILE_PATH":"/par/identity",
+				"DD_PRIVATE_ACTION_RUNNER_HTTP_ALLOWLIST":"ENC[runner-only]",
+				"DD_LOG_LEVEL":"debug"
+			}`,
+			"agents.containers.agent.envDict": `{"DD_PRIVATE_ACTION_RUNNER_TASK_TIMEOUT_SECONDS":"47"}`,
+		},
+	})
+	require.NoError(t, err)
+	var daemonset appsv1.DaemonSet
+	common.Unmarshal(t, manifest, &daemonset)
+	core, ok := getContainer(t, daemonset.Spec.Template.Spec.Containers, "agent")
+	require.True(t, ok)
+	mirrored := map[string]string{}
+	for _, env := range core.Env {
+		if strings.HasPrefix(env.Name, "DD_PRIVATE_ACTION_RUNNER_") {
+			assert.NotContains(t, mirrored, env.Name)
+			mirrored[env.Name] = env.Value
+		}
+	}
+	assert.Equal(t, map[string]string{
+		"DD_PRIVATE_ACTION_RUNNER_TASK_CONCURRENCY":     "2",
+		"DD_PRIVATE_ACTION_RUNNER_TASK_TIMEOUT_SECONDS": "47",
+		"DD_PRIVATE_ACTION_RUNNER_IDLE_TIMEOUT_SECONDS": "120",
+	}, mirrored)
+	assert.Equal(t, []string{"-E=/etc/datadog-agent/privateactionrunner-core.yaml"}, core.Args)
+	assert.Contains(t, core.VolumeMounts, corev1.VolumeMount{
+		Name: "datadog-privateactionrunner-config", MountPath: "/etc/datadog-agent/privateactionrunner-core.yaml",
+		SubPath: "privateactionrunner-core.yaml", ReadOnly: true,
+	})
+	assert.Contains(t, core.Env, corev1.EnvVar{Name: "DD_ENV", Value: "test"})
+	runner := findPARContainer(daemonset)
+	require.NotNil(t, runner)
+	source := corev1.EnvFromSource{ConfigMapRef: &corev1.ConfigMapEnvSource{
+		LocalObjectReference: corev1.LocalObjectReference{Name: "par-settings"},
+	}}
+	assert.Contains(t, core.EnvFrom, source)
+	assert.Contains(t, runner.EnvFrom, source)
+	assert.Contains(t, runner.Env, corev1.EnvVar{Name: "DD_PRIVATE_ACTION_RUNNER_CREDENTIALS_VALUES", Value: "dummy-credentials"})
+	assert.Contains(t, runner.Env, corev1.EnvVar{Name: "DD_PRIVATE_ACTION_RUNNER_IDENTITY_FILE_PATH", Value: "/par/identity"})
 }
 
 func Test_NodeAgent_PrivateActionRunner_Enabled_SelfEnroll(t *testing.T) {
@@ -519,28 +587,31 @@ func Test_NodeAgent_PrivateActionRunner_Enabled_WithCredentials(t *testing.T) {
 	manifest, err := common.RenderChart(t, common.HelmCommand{
 		ReleaseName: "datadog",
 		ChartPath:   "../../charts/datadog",
-		ShowOnly:    []string{"templates/daemonset.yaml", "templates/private-action-runner-configmap.yaml"},
+		ShowOnly:    []string{"templates/private-action-runner-configmap.yaml"},
 		Values:      []string{"../../charts/datadog/values.yaml"},
 		Overrides: map[string]string{
-			"datadog.apiKeyExistingSecret":           "datadog-secret",
-			"datadog.privateActionRunner.enabled":    "true",
-			"datadog.privateActionRunner.selfEnroll": "false",
-			"datadog.privateActionRunner.urn":        "urn:datadog:private-action-runner:organization:123:runner:abc",
-			"datadog.privateActionRunner.privateKey": "test-private-key",
+			"datadog.apiKeyExistingSecret":                     "datadog-secret",
+			"datadog.privateActionRunner.enabled":              "true",
+			"datadog.privateActionRunner.selfEnroll":           "false",
+			"datadog.privateActionRunner.apiKeyOnlyEnrollment": "true",
+			"datadog.privateActionRunner.actionsAllowlist":     "{com.example.test}",
+			"datadog.privateActionRunner.urn":                  "urn:datadog:private-action-runner:organization:123:runner:abc",
+			"datadog.privateActionRunner.privateKey":           "test-private-key",
 		},
 	})
 	require.NoError(t, err)
 
-	var daemonset appsv1.DaemonSet
-	common.Unmarshal(t, manifest, &daemonset)
-
-	parContainer := findPARContainer(daemonset)
-	require.NotNil(t, parContainer, "PAR container should exist")
-
-	// Verify ConfigMap contains manual credentials
-	assert.Contains(t, manifest, "self_enroll: false")
-	assert.Contains(t, manifest, "urn:datadog:private-action-runner:organization:123:runner:abc")
-	assert.Contains(t, manifest, "test-private-key")
+	var configMap corev1.ConfigMap
+	common.Unmarshal(t, manifest, &configMap)
+	assert.YAMLEq(t, `
+private_action_runner:
+  enabled: true
+  self_enroll: false
+  api_key_only_enrollment: true
+  actions_allowlist: [com.example.test]
+`, configMap.Data["privateactionrunner-core.yaml"])
+	assert.Contains(t, configMap.Data["privateactionrunner.yaml"], "urn:datadog:private-action-runner:organization:123:runner:abc")
+	assert.Contains(t, configMap.Data["privateactionrunner.yaml"], "test-private-key")
 }
 
 func Test_NodeAgent_PrivateActionRunner_Enabled_WithExistingSecret(t *testing.T) {
