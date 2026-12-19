@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.291.2
+
+* Correct the Agent version in the descriptions of `datadog.sbom.containerImage.uncompressedLayersSupport` and `overlayFSDirectScan`: Agent 7.87.0 and later use the `SYS_ADMIN` capability in their in-place scans to find the directories that a later image layer replaced in containerd images. The 3.285.1 entry said Agent 7.88.0.
+
 ## 3.291.1
 
 * Split the Agent Data Plane default into named steps (`data-plane-default-allowed` and `data-plane-has-active-pipeline`), mirroring how the Datadog Operator now resolves its Data Plane default. No change in behavior.
