@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.290.0
+
+* Report node Private Action Runner configuration from Core Agent on Linux in both standalone and split modes ([#3167](https://github.com/DataDog/helm-charts/pull/3167)).
+
 ## 3.289.1
 
 * Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.3 ([#3184](https://github.com/DataDog/helm-charts/pull/3184)).
