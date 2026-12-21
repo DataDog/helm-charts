@@ -12,7 +12,7 @@
 {{- $version = "6.55.1" -}}
 {{- end -}}
 {{- if and (eq $length 1) (or (eq $version "7") (eq $version "latest")) -}}
-{{- $version = "7.86.2" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -25,7 +25,7 @@
 {{- $version := .Values.clusterChecksRunner.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.2" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -37,7 +37,7 @@
 {{- $version := .Values.clusterAgent.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.2" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -211,6 +211,19 @@ version check, and any other tag that is not a version fails it.
 {{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
 {{- $version := include "get-agent-version" . -}}
 {{- if and (ne $vendor "nvidia") (or .Values.agents.image.doNotCheckTag (and (regexMatch "^v?[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $version) (semverCompare (get $minVersions $vendor | toString) $version))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if system-probe should collect GPU driver events from the kernel log (/dev/kmsg).
+Requires privileged GPU monitoring. Not available on GKE Autopilot and GDC, whose WorkloadAllowlist
+doesn't allow the SYSLOG capability or the /dev/kmsg hostPath.
+*/}}
+{{- define "should-enable-gpu-driver-events" -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.privilegedMode (.Values.datadog.gpuMonitoring.driverEvents | default dict).enabled (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
 true
 {{- else -}}
 false
@@ -1901,7 +1914,7 @@ securityContext:
     {{ toYaml .securityContext.windowsOptions }}
   {{- end -}}
 {{- else }}
-{{- if or .securityContext .sysAdmin .mknod .packetCapture (and .seccomp .kubeversion (semverCompare ">=1.19.0" .kubeversion)) (and .apparmor .kubeversion (semverCompare ">=1.30.0" .kubeversion)) -}}
+{{- if or .securityContext .sysAdmin .mknod .syslog .packetCapture (and .seccomp .kubeversion (semverCompare ">=1.19.0" .kubeversion)) (and .apparmor .kubeversion (semverCompare ">=1.30.0" .kubeversion)) -}}
   {{- /* Define default values for the added capabilities and securityContext */ -}}
   {{- $addedCapabilities := list -}}
   {{- $securityContext := dict -}}
@@ -1918,6 +1931,9 @@ securityContext:
   {{- end -}}
   {{- if .kill -}}
     {{- $addedCapabilities = append $addedCapabilities "KILL" -}}
+  {{- end -}}
+  {{- if and .syslog (not (has "SYSLOG" $addedCapabilities)) -}}
+    {{- $addedCapabilities = append $addedCapabilities "SYSLOG" -}}
   {{- end -}}
   {{- if .packetCapture -}}
     {{- range list "SYS_ADMIN" "SYS_RESOURCE" "NET_ADMIN" "NET_RAW" "IPC_LOCK" -}}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.27.0
+
+* Update CRDs from Datadog Operator v1.33.0.
+
 ## 2.27.0-dev.2
 
 * Update CRDs from Datadog Operator v1.33.0-rc.2 release candidate tag.

@@ -1416,6 +1416,12 @@ datadog:
     # datadog.gpuMonitoring.vendor -- GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC.
     vendor: "nvidia"
 
+    driverEvents:
+      # datadog.gpuMonitoring.driverEvents.enabled -- Collect GPU driver events (such as NVIDIA XID errors and NVLink faults) from the kernel log (Requires Agent 7.85.0+, datadog.gpuMonitoring.enabled and datadog.gpuMonitoring.privilegedMode).
+      # Adds the `SYSLOG` capability to the system-probe container and mounts the host's `/dev/kmsg` read-only into it.
+      # Ignored on GKE Autopilot and GDC.
+      enabled: false
+
     tracing:
       # datadog.gpuMonitoring.tracing.enabled -- Inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` (Requires Cluster Agent 7.85.0+, datadog.gpuMonitoring.enabled and clusterAgent.admissionController.enabled)
       enabled: false
@@ -1749,7 +1755,7 @@ clusterAgent:
     name: cluster-agent
 
     # clusterAgent.image.tag -- Cluster Agent image tag to use
-    tag: 7.86.2
+    tag: 7.86.3
 
     # clusterAgent.image.digest -- Cluster Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -2373,7 +2379,7 @@ agents:
 
     # agents.image.tag -- Define the Agent version to use
     # Set a pinned version here. Do not append build variants: put `full` or `jmx` in `agents.image.tagSuffix`, and enable FIPS with `useFIPSAgent`. To stay on the latest stable Agent, leave this unset and upgrade the chart periodically.
-    tag: 7.86.2
+    tag: 7.86.3
 
     # agents.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -3102,7 +3108,7 @@ clusterChecksRunner:
     name: agent
 
     # clusterChecksRunner.image.tag -- Define the Agent version to use
-    tag: 7.86.2
+    tag: 7.86.3
 
     # clusterChecksRunner.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -3353,7 +3359,7 @@ clusterChecksRunner:
 operator:
   image:
     # operator.image.tag -- Define the Datadog Operator version to use
-    tag: 1.32.0
+    tag: 1.33.0
 
   datadogAgent:
     # operator.datadogAgent.enabled -- Enables Datadog Agent controller

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0
+
+* Update Datadog Operator chart for 1.33.0.
+
 ## 2.34.0-dev.5
 
 * Update Datadog Operator chart for 1.33.0-rc.3.

@@ -5,7 +5,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 ---
@@ -417,7 +417,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
 rules:
   - nonResourceURLs:
@@ -616,6 +616,7 @@ rules:
       - horizontalpodautoscalers
     verbs:
       - list
+      - patch
       - watch
   - apiGroups:
       - autoscaling.k8s.io
@@ -628,8 +629,17 @@ rules:
       - batch
     resources:
       - cronjobs
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
+  - apiGroups:
+      - batch
+    resources:
       - jobs
     verbs:
+      - delete
       - get
       - list
       - watch
@@ -722,7 +732,6 @@ rules:
       - datadoghq.com
     resources:
       - datadoginstrumentations
-      - watermarkpodautoscalers
     verbs:
       - get
       - list
@@ -753,6 +762,15 @@ rules:
       - datadogpodautoscalers/status
     verbs:
       - '*'
+  - apiGroups:
+      - datadoghq.com
+    resources:
+      - watermarkpodautoscalers
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
   - apiGroups:
       - discovery.k8s.io
     resources:
@@ -1013,6 +1031,22 @@ rules:
       - list
       - patch
       - update
+      - watch
+  - apiGroups:
+      - resource.k8s.io
+    resources:
+      - devicetaintrules
+      - resourceclaims
+      - resourceslices
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - scheduling.run.ai
+    resources:
+      - podgroups
+    verbs:
+      - list
       - watch
   - apiGroups:
       - security.openshift.io
@@ -2212,7 +2246,7 @@ spec:
               value: "false"
             - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED
               value: "true"
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2333,7 +2367,7 @@ spec:
               value: INFO
             - name: DD_DOGSTATSD_PORT
               value: "8125"
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: system-probe
           resources:
@@ -2478,7 +2512,7 @@ spec:
               value: tcp://0.0.0.0:5100
             - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
               value: tcp://0.0.0.0:5101
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 12
@@ -2543,7 +2577,7 @@ spec:
           command:
             - bash
             - -c
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources:
@@ -2596,7 +2630,7 @@ spec:
               value: "false"
             - name: DD_PROVIDER_KIND
               value: gke-autopilot
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-config
           resources:
@@ -2629,7 +2663,7 @@ spec:
             - cp
             - /etc/config/system-probe-seccomp.json
             - /host/var/lib/kubelet/seccomp/system-probe
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: seccomp-setup
           resources: {}
@@ -2737,7 +2771,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 spec:
@@ -2798,7 +2832,9 @@ spec:
               value: helm
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
               value: "true"
-          image: registry.datadoghq.com/operator:1.32.0
+            - name: DD_STATE_POLLING_ENABLED
+              value: "true"
+          image: registry.datadoghq.com/operator:1.33.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -2936,7 +2972,7 @@ spec:
                   fieldPath: spec.nodeName
             - name: DD_PROVIDER_KIND
               value: gke-autopilot
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2999,7 +3035,7 @@ spec:
           command:
             - bash
             - -c
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources:
@@ -3018,7 +3054,7 @@ spec:
           command:
             - bash
             - -c
-          image: gcr.io/datadoghq/agent:7.86.2
+          image: gcr.io/datadoghq/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-config
           resources:
@@ -3231,7 +3267,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: gcr.io/datadoghq/cluster-agent:7.86.2
+          image: gcr.io/datadoghq/cluster-agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3310,7 +3346,7 @@ spec:
           command:
             - cp
             - -rf
-          image: gcr.io/datadoghq/cluster-agent:7.86.2
+          image: gcr.io/datadoghq/cluster-agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources:
