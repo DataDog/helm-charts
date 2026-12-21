@@ -1,6 +1,6 @@
 # Datadog
 
-![Version: 3.290.0](https://img.shields.io/badge/Version-3.290.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
+![Version: 3.292.0](https://img.shields.io/badge/Version-3.292.0-informational?style=flat-square) ![AppVersion: 7](https://img.shields.io/badge/AppVersion-7-informational?style=flat-square)
 
 > [!WARNING]
 > The Datadog Operator is now enabled by default since version [3.157.0](https://github.com/DataDog/helm-charts/blob/main/charts/datadog/CHANGELOG.md#31570) to collect chart metadata for display in [Fleet Automation](https://docs.datadoghq.com/agent/fleet_automation/). We are aware of issues affecting some environments and are actively working on fixes. We apologize for the inconvenience and appreciate your patience while we address these issues.
@@ -31,10 +31,10 @@ Kubernetes 1.10+ or OpenShift 3.10+, note that:
 
 | Repository | Name | Version |
 |------------|------|---------|
-| https://helm.datadoghq.com | datadog-crds | 2.26.0 |
-| https://helm.datadoghq.com | datadog-instrumentation-crd(datadog-crds) | 2.26.0 |
+| https://helm.datadoghq.com | datadog-crds | 2.27.0 |
+| https://helm.datadoghq.com | datadog-instrumentation-crd(datadog-crds) | 2.27.0 |
 | https://helm.datadoghq.com | datadog-csi-driver | 0.19.0 |
-| https://helm.datadoghq.com | operator(datadog-operator) | 2.33.0 |
+| https://helm.datadoghq.com | operator(datadog-operator) | 2.34.0 |
 | https://prometheus-community.github.io/helm-charts | kube-state-metrics | 2.13.2 |
 
 ## Quick start
@@ -860,6 +860,7 @@ helm install <RELEASE_NAME> \
 | datadog.excludePauseContainer | bool | `true` | Exclude pause containers from Agent Autodiscovery. |
 | datadog.expvarPort | int | `6000` | Specify the port to expose pprof and expvar to not interfere with the agent metrics port from the cluster-agent, which defaults to 5000 |
 | datadog.gpuMonitoring.configureCgroupPerms | bool | `false` | Configure cgroup permissions for GPU monitoring |
+| datadog.gpuMonitoring.driverEvents.enabled | bool | `false` | Collect GPU driver events (such as NVIDIA XID errors and NVLink faults) from the kernel log (Requires Agent 7.85.0+, datadog.gpuMonitoring.enabled and datadog.gpuMonitoring.privilegedMode). Adds the `SYSLOG` capability to the system-probe container and mounts the host's `/dev/kmsg` read-only into it. Ignored on GKE Autopilot and GDC. |
 | datadog.gpuMonitoring.enableEbpfProbes | bool | `false` | DEPRECATED. Enable the GPU monitoring eBPF probes in system-probe The eBPF probes are deprecated and disabled by default, even when `datadog.gpuMonitoring.privilegedMode` is enabled. This option only applies in privileged mode and exists so that users who still rely on the probes can opt back in; expect it to be removed in a future release. |
 | datadog.gpuMonitoring.enabled | bool | `false` | Enable GPU monitoring core check |
 | datadog.gpuMonitoring.privilegedMode | bool | `false` | Enable advanced GPU metrics and monitoring via system-probe Note: system-probe component of the agent runs with elevated privileges |
@@ -1135,7 +1136,7 @@ helm install <RELEASE_NAME> \
 | operator.datadogGenericResource.enabled | bool | `false` | Enables the Datadog Generic Resource controller |
 | operator.datadogMonitor.enabled | bool | `false` | Enables the Datadog Monitor controller |
 | operator.datadogSLO.enabled | bool | `false` | Enables the Datadog SLO controller |
-| operator.image.tag | string | `"1.32.0"` | Define the Datadog Operator version to use |
+| operator.image.tag | string | `"1.33.0"` | Define the Datadog Operator version to use |
 | operator.untaintController.enabled | bool | `false` | Enables the Datadog Operator untaint controller (removes the `agent.datadoghq.com/not-ready=presence:NoSchedule` startup taint once the Agent is ready) and adds the matching toleration to the Agent DaemonSet so it can schedule on tainted nodes. Requires Operator v1.28.0+ |
 | otelAgentGateway.additionalLabels | object | `{}` | Adds labels to the Agent Gateway workload and pods (applies to both `Deployment` and `StatefulSet`) |
 | otelAgentGateway.affinity | object | `{}` | Allow the Gateway to schedule using affinity rules (applies to both `Deployment` and `StatefulSet`) |

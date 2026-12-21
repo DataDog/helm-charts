@@ -1,8 +1,22 @@
 # Datadog changelog
 
-## 3.290.0
+## 3.292.0
 
 * Add `datadog.gpuTopology.enabled` to send the `gpu.scheduling.topology.*` metrics from the Cluster Agent leader (`gpu_topology` check, requires Cluster Agent 7.88.0+, `datadog.kueue.enabled` or `datadog.kaiScheduler.enabled`, and `datadog.leaderElection`). The metrics show how GPUs are used across the Kueue or KAI Scheduler topology levels. The Cluster Agent is granted `list` and `watch` on the Kueue Topologies (`topologies.kueue.x-k8s.io`) and the KAI Scheduler Topologies (`topologies.kai.scheduler`). `datadog.gpuTopology.assumedTolerations`, `datadog.gpuTopology.maxDomainsPerLevel` and `datadog.gpuTopology.kai.nodePoolLabel` configure the check.
+
+## 3.291.1
+
+* Split the Agent Data Plane default into named steps (`data-plane-default-allowed` and `data-plane-has-active-pipeline`), mirroring how the Datadog Operator now resolves its Data Plane default. No change in behavior.
+
+## 3.291.0
+
+* Bump Datadog Operator chart dependency to 2.34.0.
+* Bump Datadog CRD chart dependency to 2.27.0.
+* Bump Operator image tag to 1.33.0.
+
+## 3.290.0
+
+* Add `datadog.gpuMonitoring.driverEvents.enabled` (default `false`, requiring Agent 7.85.0+, `datadog.gpuMonitoring.enabled` and `datadog.gpuMonitoring.privilegedMode`) to collect GPU driver events, such as NVIDIA XID errors and NVLink faults, from the kernel log. It sets `DD_GPU_MONITORING_DRIVER_EVENTS_ENABLED` on the Agent and system-probe containers, mounts the host's `/dev/kmsg` read-only into the system-probe container and adds the `SYSLOG` capability to it. The capability is added to the defaults, so a custom `agents.containers.systemProbe.securityContext` doesn't need to list it. On nodes with `kernel.dmesg_restrict=1`, opening `/dev/kmsg` needs `CAP_SYSLOG`. Linux 6.8 and earlier also accepted `CAP_SYS_ADMIN`, with a deprecation warning, but newer kernels such as 6.11 don't. The setting is ignored on GKE Autopilot and GDC.
 
 ## 3.289.1
 
