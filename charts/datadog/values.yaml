@@ -1295,8 +1295,9 @@ datadog:
     # datadog.gpuTopology.assumedTolerations -- Tolerations that every workload is assumed to have, in the Kubernetes toleration format.
     # With Kueue they add to the ResourceFlavor tolerations. With the KAI Scheduler, list the taints that the
     # KAI jobs of a node pool tolerate (e.g. a `dedicated=gpu:NoSchedule` pool taint), otherwise those nodes
-    # are reported as `node_state:tainted` and their domains as `unusable`. Taints whose key is a GPU resource
-    # name (e.g. `nvidia.com/gpu`) are always tolerated.
+    # are reported as `node_state:tainted` and their domains as `unusable`. With the KAI Scheduler, a `NoSchedule`
+    # taint whose key is the GPU resource (e.g. `nvidia.com/gpu`) is tolerated, as Kubernetes' ExtendedResourceToleration
+    # does. Kueue doesn't apply it: with Kueue, the ResourceFlavor or this list must tolerate it, like any `NoExecute` taint.
     assumedTolerations: []
     #   - key: dedicated
     #     operator: Equal
