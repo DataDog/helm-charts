@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.289.1
+## 3.289.2
 
 * Stop rendering an empty `allowedFlexVolumes` list in the OpenShift SecurityContextConstraints of the agent. OpenShift drops the empty field from the stored object, so GitOps tools reported the SCC as permanently out of sync. The field had no effect because `flexVolume` is not in the allowed `volumes` list.
+
+## 3.289.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.3 ([#3184](https://github.com/DataDog/helm-charts/pull/3184)).
 
 ## 3.289.0
 
