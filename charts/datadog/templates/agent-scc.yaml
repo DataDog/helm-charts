@@ -17,6 +17,9 @@ allowHostNetwork: {{ .Values.agents.useHostNetwork }}
 # Allow hostPath for docker / process metrics
 volumes:
 {{ toYaml .Values.agents.podSecurity.volumes | indent 2 }}
+{{- if and (eq (include "datadog.workloadIdentity.enabled" .) "true") (not (has "projected" .Values.agents.podSecurity.volumes)) }}
+  - projected
+{{- end }}
 # Use the `spc_t` selinux type to access the
 # docker/cri socket + proc and cgroup stats
 seLinuxContext:

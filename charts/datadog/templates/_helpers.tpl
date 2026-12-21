@@ -12,7 +12,7 @@
 {{- $version = "6.55.1" -}}
 {{- end -}}
 {{- if and (eq $length 1) (or (eq $version "7") (eq $version "latest")) -}}
-{{- $version = "7.86.1" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -25,7 +25,7 @@
 {{- $version := .Values.clusterChecksRunner.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.1" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -37,7 +37,7 @@
 {{- $version := .Values.clusterAgent.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.86.1" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -796,6 +796,87 @@ Return secret name to be used based on provided values.
 {{- define "datadog.apiSecretName" -}}
 {{- $fullName := include "datadog.fullname" . -}}
 {{- default $fullName .Values.datadog.apiKeyExistingSecret | quote -}}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.enabled" -}}
+{{- if and .Values.datadog.workloadIdentity .Values.datadog.workloadIdentity.enabled -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.mountPath" -}}/var/run/secrets/datadoghq.com/workload-identity{{- end -}}
+
+{{- define "datadog.workloadIdentity.volume" -}}
+- name: datadog-workload-identity
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ printf "datadog/%s" .Values.datadog.workloadIdentity.orgUUID | quote }}
+          expirationSeconds: {{ .Values.datadog.workloadIdentity.oidc.expirationSeconds | int64 }}
+          path: token
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.volumeMount" -}}
+- name: datadog-workload-identity
+  mountPath: {{ include "datadog.workloadIdentity.mountPath" . }}
+  readOnly: true
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.env" -}}
+- name: DD_DELEGATED_AUTH_PROVIDER
+  value: oidc
+- name: DD_DELEGATED_AUTH_ORG_UUID
+  value: {{ .Values.datadog.workloadIdentity.orgUUID | quote }}
+- name: DD_DELEGATED_AUTH_OIDC_TOKEN_FILE
+  value: {{ printf "%s/token" (include "datadog.workloadIdentity.mountPath" .) | quote }}
+{{- if eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true" }}
+- name: DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS
+  value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | int | quote }}
+{{- end }}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.refreshIntervalSet" -}}
+{{- $mins := .Values.datadog.workloadIdentity.refreshIntervalMins -}}
+{{- if and (not (kindIs "invalid" $mins)) (ne (toString $mins) "") -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{- define "check-workload-identity" -}}
+{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
+{{- if not (or .Values.datadog.apiKey .Values.datadog.apiKeyExistingSecret) -}}
+{{- fail "datadog.workloadIdentity requires datadog.apiKey or datadog.apiKeyExistingSecret: the Agents use it until their first token exchange succeeds." -}}
+{{- end -}}
+{{- if ne (toString .Values.datadog.workloadIdentity.provider) "oidc" -}}
+{{- fail "datadog.workloadIdentity.provider must be oidc." -}}
+{{- end -}}
+{{- if not .Values.datadog.workloadIdentity.orgUUID -}}
+{{- fail "datadog.workloadIdentity.enabled requires datadog.workloadIdentity.orgUUID." -}}
+{{- end -}}
+{{- if not (regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" (toString .Values.datadog.workloadIdentity.orgUUID)) -}}
+{{- fail "datadog.workloadIdentity.orgUUID must be a UUID." -}}
+{{- end -}}
+{{- if ne .Values.targetSystem "linux" -}}
+{{- fail "datadog.workloadIdentity is only supported on Linux nodes." -}}
+{{- end -}}
+{{- if or .Values.providers.gke.autopilot .Values.providers.gke.gdc -}}
+{{- fail "datadog.workloadIdentity is not supported on GKE Autopilot or GDC: the WorkloadAllowlist does not cover its token volume." -}}
+{{- end -}}
+{{- if or .Values.datadog.otelCollector.enabled .Values.otelAgentGateway.enabled -}}
+{{- fail "datadog.workloadIdentity does not support the OTel collector or gateway yet: they read DD_API_KEY directly." -}}
+{{- end -}}
+{{- if lt (.Values.datadog.workloadIdentity.oidc.expirationSeconds | int64) 600 -}}
+{{- fail "datadog.workloadIdentity.oidc.expirationSeconds must be at least 600." -}}
+{{- end -}}
+{{- if and (eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true") (lt (.Values.datadog.workloadIdentity.refreshIntervalMins | int64) 1) -}}
+{{- fail "datadog.workloadIdentity.refreshIntervalMins must be at least 1." -}}
+{{- end -}}
+{{- if and .Values.agents.enabled (not .Values.agents.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-agent-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Agent 7.88.0 or newer. Set agents.image.tag, or set agents.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- if and (eq (include "should-deploy-cluster-agent" .) "true") (not .Values.clusterAgent.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Cluster Agent 7.88.0 or newer. Set clusterAgent.image.tag, or set clusterAgent.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- if and (eq (include "should-deploy-cluster-agent" .) "true") (eq (include "should-enable-cluster-check-workers" .) "true") (not .Values.clusterChecksRunner.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-checks-runner-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Cluster Checks Runner 7.88.0 or newer. Set clusterChecksRunner.image.tag, or set clusterChecksRunner.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
@@ -2178,6 +2259,37 @@ Create RBACs for custom resources
   {{- else -}}
     false
   {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the core agent container mounts the host root at /host/root for host SBOM.
+  Values that mount /host/root themselves through agents.volumeMounts keep their mount.
+*/}}
+{{- define "should-mount-host-root-for-sbom-host" -}}
+  {{- $mounted := false -}}
+  {{- range (default list .Values.agents.volumeMounts) -}}
+    {{- if eq (clean (toString (default "" .mountPath))) "/host/root" -}}
+      {{- $mounted = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq (include "should-enable-sbom-host-fs-collection" .) "true") (not $mounted) -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the values define a volume named hostroot through agents.volumes.
+*/}}
+{{- define "agents-volumes-define-hostroot" -}}
+  {{- $found := false -}}
+  {{- range (default list .Values.agents.volumes) -}}
+    {{- if eq (toString (default "" .name)) "hostroot" -}}
+      {{- $found = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $found -}}
 {{- end -}}
 
 {{/*

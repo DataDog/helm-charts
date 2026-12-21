@@ -275,7 +275,7 @@
     - name: DD_SBOM_HOST_ENABLED
       value: "true"
     - name: HOST_ROOT
-      value: /host
+      value: /host/root
     {{- if .Values.datadog.sbom.host.analyzers }}
     - name: DD_SBOM_HOST_ANALYZERS
       value: {{ join " " .Values.datadog.sbom.host.analyzers | quote }}
@@ -313,6 +313,11 @@
       value: all
     - name: DD_ENABLE_NVML_DETECTION
       value: "true"
+    {{- if and .Values.providers.gke.cos (eq (include "should-enable-sbom-host-fs-collection" .) "true") (ne (include "agent-container-sets-env" (dict "root" . "name" "DD_GPU_NVML_LIB_PATH")) "true") }}
+    {{- /* on GKE COS the NVIDIA library sits at the gke-nvidia-driver-lib64 mount, outside HOST_ROOT */}}
+    - name: DD_GPU_NVML_LIB_PATH
+      value: /host/run/nvidia/driver/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1
+    {{- end }}
     {{- end }}
     - name: DD_GPU_ENABLED
       value: "true"
@@ -392,6 +397,9 @@
       value: "true"
     {{- end }}
   volumeMounts:
+    {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+    {{- include "datadog.workloadIdentity.volumeMount" . | nindent 4 }}
+    {{- end }}
     - name: logdatadog
       mountPath: {{ template "datadog.logDirectoryPath" . }}
       readOnly: false # Need RW to write logs
@@ -438,7 +446,7 @@
       readOnly: true
     {{- if and .Values.providers.gke.cos (eq (include "gpu-monitoring-vendor" .) "nvidia") }}
     - name: gke-nvidia-driver-lib64
-      mountPath: /host/run/nvidia/driver/usr/lib/x86_64-linux-gnu # the agent automatically looks for the nvidia driver in this path, and it's also not likely to conflict with other libraries
+      mountPath: /host/run/nvidia/driver/usr/lib/x86_64-linux-gnu # the agent looks for the nvidia driver here under its default HOST_ROOT, /host, a path clear of other libraries
       readOnly: true
     {{- end }}
     {{- end }}
@@ -508,15 +516,16 @@
       readOnly: true
     {{- end }}
     {{- if eq (include "should-enable-sbom-host-fs-collection" .) "true" }}
-    - name: host-apk-dir
-      mountPath: /host/var/lib/apk
+    {{- if eq (include "should-mount-host-root-for-sbom-host" .) "true" }}
+    - name: hostroot
+      mountPath: /host/root
+      mountPropagation: {{ .Values.datadog.hostVolumeMountPropagation }}
       readOnly: true
-    - name: host-dpkg-dir
-      mountPath: /host/var/lib/dpkg
-      readOnly: true
-    - name: host-rpm-dir
-      mountPath: /host/var/lib/rpm
-      readOnly: true
+      {{- /* a 1.30 kubelet fails the pod on recursiveReadOnly when its runtime supports it, and the version skew policy keeps 1.30 kubelets out of 1.34 clusters */}}
+      {{- if and (semverCompare ">=1.34.0-0" .Capabilities.KubeVersion.Version) (eq (toString (default "None" .Values.datadog.hostVolumeMountPropagation)) "None") }}
+      recursiveReadOnly: IfPossible
+      {{- end }}
+    {{- end }}
     {{- if eq (include "should-add-host-path-for-os-release-paths" .) "true" }}
     {{- if ne .Values.datadog.osReleasePath "/etc/redhat-release" }}
     - name: etc-redhat-release

@@ -2194,7 +2194,7 @@ spec:
             - name: DD_SBOM_HOST_ENABLED
               value: "true"
             - name: HOST_ROOT
-              value: /host
+              value: /host/root
             - name: DD_SBOM_HOST_ANALYZERS
               value: os languages
             - name: DD_KUBELET_CORE_CHECK_ENABLED
@@ -2207,7 +2207,7 @@ spec:
               value: "false"
             - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED
               value: "true"
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2300,15 +2300,11 @@ spec:
             - mountPath: /host/var/lib/containers
               name: host-crio-dir
               readOnly: true
-            - mountPath: /host/var/lib/apk
-              name: host-apk-dir
+            - mountPath: /host/root
+              mountPropagation: None
+              name: hostroot
               readOnly: true
-            - mountPath: /host/var/lib/dpkg
-              name: host-dpkg-dir
-              readOnly: true
-            - mountPath: /host/var/lib/rpm
-              name: host-rpm-dir
-              readOnly: true
+              recursiveReadOnly: IfPossible
             - mountPath: /host/etc/redhat-release
               name: etc-redhat-release
               readOnly: true
@@ -2394,7 +2390,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             initialDelaySeconds: 15
@@ -2475,7 +2471,7 @@ spec:
               value: INFO
             - name: DD_DOGSTATSD_PORT
               value: "8125"
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: system-probe
           resources: {}
@@ -2621,7 +2617,7 @@ spec:
               value: tcp://0.0.0.0:5100
             - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
               value: tcp://0.0.0.0:5101
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 12
@@ -2683,7 +2679,7 @@ spec:
           command:
             - bash
             - -c
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources: {}
@@ -2724,7 +2720,7 @@ spec:
               value: "true"
             - name: DD_OTLP_CONFIG_LOGS_ENABLED
               value: "false"
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-config
           resources: {}
@@ -2751,7 +2747,7 @@ spec:
             - cp
             - /etc/config/system-probe-seccomp.json
             - /host/var/lib/kubelet/seccomp/system-probe
-          image: registry.datadoghq.com/agent:7.86.1
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: seccomp-setup
           resources: {}
@@ -2865,6 +2861,9 @@ spec:
             path: /etc/passwd
           name: passwd
         - hostPath:
+            path: /
+          name: hostroot
+        - hostPath:
             path: /var/lib/containerd
           name: host-containerd-dir
         - hostPath:
@@ -2873,15 +2872,6 @@ spec:
         - hostPath:
             path: /var/lib/containers
           name: host-crio-dir
-        - hostPath:
-            path: /var/lib/apk
-          name: host-apk-dir
-        - hostPath:
-            path: /var/lib/dpkg
-          name: host-dpkg-dir
-        - hostPath:
-            path: /var/lib/rpm
-          name: host-rpm-dir
         - hostPath:
             path: /var/run
           name: runtimesocketdir
@@ -3162,7 +3152,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/cluster-agent:7.86.1
+          image: registry.datadoghq.com/cluster-agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3235,7 +3225,7 @@ spec:
           command:
             - cp
             - -rf
-          image: registry.datadoghq.com/cluster-agent:7.86.1
+          image: registry.datadoghq.com/cluster-agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           volumeMounts:
