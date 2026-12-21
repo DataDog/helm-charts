@@ -4,6 +4,10 @@
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.
 
+## 3.291.1
+
+* Split the Agent Data Plane default into named steps (`data-plane-default-allowed` and `data-plane-has-active-pipeline`), mirroring how the Datadog Operator now resolves its Data Plane default. No change in behavior.
+
 ## 3.291.0
 
 * Bump Datadog Operator chart dependency to 2.34.0.

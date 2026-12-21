@@ -636,29 +636,68 @@ false
 {{- end -}}
 
 {{/*
-Return true if the Data Plane feature is enabled, resolving the default when datadog.dataPlane.enabled is omitted.
+Return true if the default may enable the Data Plane in this environment, for an Agent version known to support it.
 
-An explicit true/false always wins. When omitted, the Data Plane is enabled by default on Linux for Agent 7.84.0
-or later, mirroring the Datadog Operator's Linux Agent Data Plane default. The default stays off when the Agent
-version can't be determined (`agents.image.doNotCheckTag`, `agents.image.digest`, or a non-semver tag), when no data
-pipeline is enabled (including DogStatsD turned off in the core Agent or ADP through the chart values), on GKE
-Autopilot clusters without WorkloadAllowlist support, and on GKE Autopilot with `agents.useConfigMap` (the
-WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the agent-data-plane container).
+The default needs Linux and Agent 7.84.0 or later, mirroring the Datadog Operator's Linux Agent Data Plane default.
+It doesn't apply when the Agent version can't be determined (`agents.image.doNotCheckTag`, `agents.image.digest`, or
+a non-semver tag), on GKE Autopilot clusters without WorkloadAllowlist support, or on GKE Autopilot with
+`agents.useConfigMap` (the WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the agent-data-plane
+container).
 */}}
-{{- define "data-plane-enabled" -}}
-{{- if not (eq .Values.datadog.dataPlane.enabled nil) -}}
-{{- if .Values.datadog.dataPlane.enabled -}}
-true
-{{- else -}}
+{{- define "data-plane-default-allowed" -}}
+{{- if or (ne .Values.targetSystem "linux") .Values.agents.image.doNotCheckTag .Values.agents.image.digest -}}
 false
-{{- end -}}
-{{- else if and (eq .Values.targetSystem "linux") (not .Values.agents.image.doNotCheckTag) (not .Values.agents.image.digest) .Values.datadog.dataPlane.dogstatsd.enabled (ne (include "data-plane-dogstatsd-disabled-in-values" .) "true") (not (and .Values.providers.gke.autopilot (eq (include "gke-autopilot-workloadallowlists-enabled" .) "false"))) (not (and .Values.providers.gke.autopilot .Values.agents.useConfigMap)) -}}
+{{- else if and .Values.providers.gke.autopilot (eq (include "gke-autopilot-workloadallowlists-enabled" .) "false") -}}
+false
+{{- else if and .Values.providers.gke.autopilot .Values.agents.useConfigMap -}}
+false
+{{- else -}}
 {{- $version := include "get-agent-version" . -}}
 {{- if and (regexMatch "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([-.+][0-9A-Za-z.-]+)?$" $version) (semverCompare ">=7.84.0-0" $version) -}}
 true
 {{- else -}}
 false
 {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Data Plane would have at least one pipeline to run.
+
+Today its only pipeline is DogStatsD, which is active unless `datadog.dataPlane.dogstatsd.enabled` is false or the
+chart values turn DogStatsD off in the core Agent or ADP (see data-plane-dogstatsd-disabled-in-values). Without an
+active pipeline, ADP exits on startup and restarts repeatedly. When the chart starts enabling another Data Plane
+pipeline (checks, OTLP, logs, ...), add it here; otherwise the default leaves the Data Plane off whenever DogStatsD is
+off.
+*/}}
+{{- define "data-plane-has-active-pipeline" -}}
+{{- if and .Values.datadog.dataPlane.dogstatsd.enabled (ne (include "data-plane-dogstatsd-disabled-in-values" .) "true") -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Data Plane feature is enabled, resolving the default when datadog.dataPlane.enabled is omitted.
+
+The decision has two steps:
+ 1. An explicit `datadog.dataPlane.enabled` true/false always wins.
+ 2. Otherwise the default enables the Data Plane only if it may run here (data-plane-default-allowed) and it has at
+    least one active pipeline (data-plane-has-active-pipeline).
+GKE GDC is excluded separately, in should-enable-data-plane.
+*/}}
+{{- define "data-plane-enabled" -}}
+{{- /* Step 1: an explicit setting wins. */ -}}
+{{- if not (eq .Values.datadog.dataPlane.enabled nil) -}}
+{{- if .Values.datadog.dataPlane.enabled -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- /* Step 2: the default, if allowed here and something gives the Data Plane work. */ -}}
+{{- else if and (eq (include "data-plane-default-allowed" .) "true") (eq (include "data-plane-has-active-pipeline" .) "true") -}}
+true
 {{- else -}}
 false
 {{- end -}}
