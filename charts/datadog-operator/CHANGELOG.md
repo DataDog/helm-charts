@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.0-dev.6
+
+* Remove the `previewFleetRollouts` value. The Fleet Automation DatadogAgent rollout preview is deprecated, so the chart no longer sets `-remoteUpdatesEnabled` and `-createControllerRevisions` for it, and `-remoteConfigEnabled` now follows `remoteConfiguration.enabled` only.
+* Print a deprecation warning in `NOTES.txt` when `previewFleetRollouts` is still set.
+
 ## 2.34.0-dev.5
 
 * Update Datadog Operator chart for 1.33.0-rc.3.
