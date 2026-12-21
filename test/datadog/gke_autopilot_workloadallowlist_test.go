@@ -85,8 +85,100 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			assertions: func(t *testing.T, manifest string) {
 				var ds appsv1.DaemonSet
 				common.Unmarshal(t, manifest, &ds)
-				requireContainerNames(t, ds, "agent", "system-probe")
+				requireContainerNames(t, ds, "agent", "system-probe", "agent-data-plane")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assert.Empty(t, agentDiscoveryEnvValues(t, ds), "expected DD_DISCOVERY_ENABLED to be unset when discovery is enabled")
+			},
+		},
+		{
+			// SBOM collection is off on Autopilot, so the runtime storage volumes
+			// stay out even when the direct scan is requested.
+			name: "sbom container image with direct scan",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER":               "true",
+					"datadog.apiKeyExistingSecret":                    "datadog-secret",
+					"datadog.appKeyExistingSecret":                    "datadog-secret",
+					"providers.gke.autopilot":                         "true",
+					"datadog.sbom.containerImage.enabled":             "true",
+					"datadog.sbom.containerImage.overlayFSDirectScan": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assertNoSBOMStorageVolumes(t, manifest)
+			},
+		},
+		{
+			// SBOM collection is off on Autopilot, so the host root stays out even
+			// when host SBOM is requested.
+			name: "sbom host",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.sbom.host.enabled":         "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assertNoHostRootVolume(t, manifest)
+			},
+		},
+		{
+			name: "gpu monitoring with vendor amd",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.gpuMonitoring.enabled":     "true",
+					"datadog.gpuMonitoring.vendor":      "amd",
+					"agents.image.tag":                  "7.86.0",
+				},
+			},
+			// GPU Monitoring already fails these constraints on main (gpu-devices hostPath, MKNOD). vendor is
+			// ignored here, so vendor amd keeps the NVIDIA defaults and changes nothing for admission.
+			assertions: func(t *testing.T, manifest string) {
+				assertGPUVendorIgnored(t, manifest)
+			},
+		},
+		{
+			name: "service discovery disabled",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.discovery.enabled":         "false",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				requireContainerNames(t, ds, "agent", "agent-data-plane")
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assert.Equal(t, []string{"false"}, agentDiscoveryEnvValues(t, ds))
 			},
 		},
 		{
@@ -106,6 +198,24 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 				},
 			},
 			errorContains: "Private Action Runner is not supported on GKE Autopilot / GDC environments",
+		},
+		{
+			name: "workload identity rejected",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"agents.image.tag":                  "7.88.0",
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.workloadIdentity.enabled":  "true",
+					"datadog.workloadIdentity.orgUUID":  wifOrgUUID,
+				},
+			},
+			errorContains: "datadog.workloadIdentity is not supported on GKE Autopilot or GDC",
 		},
 		{
 			name: "with agent-data-plane",
@@ -153,8 +263,33 @@ func Test_autopilotWorkloadAllowlistConfigs(t *testing.T) {
 			assertions: func(t *testing.T, manifest string) {
 				var ds appsv1.DaemonSet
 				common.Unmarshal(t, manifest, &ds)
-				requireContainerNames(t, ds, "agent", "process-agent", "system-probe")
+				requireContainerNames(t, ds, "agent", "process-agent", "system-probe", "agent-data-plane")
 				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+			},
+		},
+		{
+			// OTel Collector: the WorkloadAllowlist doesn't permit K8S_NODE_NAME on otel-agent (its env[] patterns only
+			// allow DD_*, OTEL_*, and a fixed list of names), so the chart doesn't add it on Autopilot.
+			name: "otel collector without K8S_NODE_NAME",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "true",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.otelCollector.enabled":     "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				requireContainerNames(t, ds, "agent", "system-probe", "otel-agent", "agent-data-plane")
+				verifyAutopilotWorkloadAllowlistConstraints(t, manifest)
+				assertOtelAgentWithoutK8sNodeNameEnv(t, ds)
 			},
 		},
 		{
@@ -343,5 +478,17 @@ func verifyAutopilotWorkloadAllowlistConstraints(t *testing.T, manifest string) 
 			assert.True(t, common.Contains(vm.Name, volumeNames),
 				fmt.Sprintf("init container %q has volumeMount %q with no matching volume", initContainer.Name, vm.Name))
 		}
+	}
+}
+
+// assertOtelAgentWithoutK8sNodeNameEnv checks that the otel-agent container doesn't get K8S_NODE_NAME, which the GKE
+// Autopilot WorkloadAllowlist doesn't permit on otel-agent.
+func assertOtelAgentWithoutK8sNodeNameEnv(t *testing.T, ds appsv1.DaemonSet) {
+	otelAgentContainer, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "otel-agent")
+	if !assert.True(t, ok, "otel-agent container not found") {
+		return
+	}
+	for _, envVar := range otelAgentContainer.Env {
+		assert.NotEqual(t, "K8S_NODE_NAME", envVar.Name, "otel-agent must not get K8S_NODE_NAME on GKE Autopilot")
 	}
 }

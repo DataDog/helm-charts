@@ -44,7 +44,7 @@ spec:
         runAsUser: 0
       containers:
         - name: csi-node-driver
-          image: "gcr.io/datadoghq/csi-driver:1.4.0"
+          image: "gcr.io/datadoghq/csi-driver:1.6.6"
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
@@ -88,7 +88,7 @@ spec:
             # Registry authentication variables are skipped when APM is disabled
             # because the credentials are not used.
         - name: csi-node-driver-registrar
-          image: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.0.1"
+          image: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.0"
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true

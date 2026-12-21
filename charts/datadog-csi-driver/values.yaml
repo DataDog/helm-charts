@@ -13,7 +13,7 @@ fullnameOverride: ""
 ## Define the Datadog CSI Driver image to work with
 image:
   # image.tag -- CSI driver image tag to use
-  tag: 1.4.0
+  tag: 1.6.6
 
   # image.repository -- Override default registry + image.name for CSI driver
   repository: gcr.io/datadoghq/csi-driver
@@ -35,7 +35,7 @@ registrar:
   # Define the CSI registrar image to work with
   image:
     # registrar.image.tag -- CSI registrar image tag to use
-    tag: v2.0.1
+    tag: v2.18.0
 
     # registrar.image.repository -- Override default registry + image.name for the registrar
     repository: registry.k8s.io/sig-storage/csi-node-driver-registrar

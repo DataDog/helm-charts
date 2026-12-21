@@ -1,8 +1,155 @@
 # Datadog changelog
 
-## 3.271.0
+## 3.292.0
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.
+
+## 3.291.0
+
+* Bump Datadog Operator chart dependency to 2.34.0.
+* Bump Datadog CRD chart dependency to 2.27.0.
+* Bump Operator image tag to 1.33.0.
+
+## 3.290.0
+
+* Add `datadog.gpuMonitoring.driverEvents.enabled` (default `false`, requiring Agent 7.85.0+, `datadog.gpuMonitoring.enabled` and `datadog.gpuMonitoring.privilegedMode`) to collect GPU driver events, such as NVIDIA XID errors and NVLink faults, from the kernel log. It sets `DD_GPU_MONITORING_DRIVER_EVENTS_ENABLED` on the Agent and system-probe containers, mounts the host's `/dev/kmsg` read-only into the system-probe container and adds the `SYSLOG` capability to it. The capability is added to the defaults, so a custom `agents.containers.systemProbe.securityContext` doesn't need to list it. On nodes with `kernel.dmesg_restrict=1`, opening `/dev/kmsg` needs `CAP_SYSLOG`. Linux 6.8 and earlier also accepted `CAP_SYS_ADMIN`, with a deprecation warning, but newer kernels such as 6.11 don't. The setting is ignored on GKE Autopilot and GDC.
+
+## 3.289.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.3 ([#3184](https://github.com/DataDog/helm-charts/pull/3184)).
+
+## 3.289.0
+
+* Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.
+
+## 3.288.0
+
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (Workload Identity Federation, audience `datadog/<orgUUID>`). Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`: the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
+
+## 3.287.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.2 ([#3176](https://github.com/DataDog/helm-charts/pull/3176)).
+
+## 3.287.0
+
+* Scan the host root for host SBOMs, as the Datadog Operator does. With `datadog.sbom.host.enabled`, the Agent container mounts the host's `/` at `/host/root`, read-only, and sets `HOST_ROOT` to it, in place of the host's `/var/lib/apk`, `/var/lib/dpkg` and `/var/lib/rpm`. Host SBOMs of Alpine, Wolfi and Chainguard OS nodes listed no package, and from Agent 7.88.0 their host scans fail. Host SBOMs now also identify Debian and give its packages purls, report Ubuntu Pro ESM, and with the languages analyzers cover the whole host.
+* The Agent container can read every host file, and an autodiscovery log configuration, such as a pod annotation with `type: file`, can tail any of them. On Kubernetes 1.34 and later with `datadog.hostVolumeMountPropagation` set to `None`, the chart sets `recursiveReadOnly: IfPossible`, which takes effect with containerd 2.0 or CRI-O 1.30 and Linux 5.12. The chart starts at 1.34 because a 1.30 kubelet fails the pod on it when the runtime supports it, and the version skew policy allows 1.30 kubelets in clusters up to 1.33. Elsewhere only the top of the mount is read-only, and the host's `/proc`, `/sys`, `/run` and the other filesystems mounted under `/` stay writable through `/host/root`. With propagation `None`, the Agent container holds every host mount present when it starts, CSI volumes included, until it restarts. `HostToContainer` releases them as the host unmounts them, at the cost of `recursiveReadOnly`.
+* With host SBOM on, the host scan and container image scans read the host through `/host/root`, and an absolute symbolic link there leads out of it. On nodes where `/var`, `/var/lib`, or the storage of containerd, Docker or CRI-O is such a link, as to another disk, image scans fail and host SBOMs miss the packages behind it. From Agent 7.88.0, such host scans fail too.
+* With host SBOM and NVIDIA GPU monitoring on GKE COS, the chart sets `DD_GPU_NVML_LIB_PATH` to the NVIDIA library it mounts, unless `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` set it. It overrides a value from `envFrom` or from `gpu.nvml_lib_path` in `agents.customAgentConfig`.
+* Values that mount `/host/root` in the Agent containers through `agents.volumeMounts`, or define a `hostroot` volume through `agents.volumes`, keep theirs, and a `hostroot` volume must hold the host's `/`.
+* Before upgrading, allow the `/` hostPath in admission policies that allow-list hostPaths, such as Gatekeeper or Kyverno ones: otherwise they reject the new Agent pods, and nodes are left without an Agent as the DaemonSet rolls out, or they reject the DaemonSet and fail the upgrade. Releases that run CWS, USM, GPU monitoring or compliance have the volume already.
+
+## 3.286.1
+
+* Update `fips.image.tag` to `1.1.36` fixing CVEs and updating packages.
+
+## 3.286.0
+
+* Enable Agent Data Plane by default on Linux for Agent 7.84.0 and later, matching the Datadog Operator's Linux Agent Data Plane default. `datadog.dataPlane.enabled` now defaults to unset: when omitted, the chart adds the `agent-data-plane` container to the Agent DaemonSet, which takes over DogStatsD from the core Agent. The default stays off for Windows, for Agent versions before 7.84.0, when `agents.image.doNotCheckTag` or `agents.image.digest` is set (the chart can't tell the Agent version), when `datadog.dataPlane.dogstatsd.enabled` is false, when DogStatsD is disabled in the core Agent with `DD_USE_DOGSTATSD: false` in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` or with `use_dogstatsd: false` in `agents.customAgentConfig`, or when `DD_DATA_PLANE_ENABLED` or `DD_DATA_PLANE_DOGSTATSD_ENABLED` is false in `agents.containers.agent.env` or `agents.containers.agent.envDict` (otherwise ADP would have no pipeline, and would exit and restart repeatedly), on GKE GDC, on GKE Autopilot clusters without WorkloadAllowlist support, and on GKE Autopilot with `agents.useConfigMap` (the Datadog WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the `agent-data-plane` container). Set `datadog.dataPlane.enabled` to `false` to opt out; an explicit `true` or `false` always takes precedence. If DogStatsD is disabled some other way, such as through `envFrom` or a ConfigMap, set `datadog.dataPlane.enabled` to `false`. Like the other Agent containers, `agent-data-plane` has no default resource requests or limits outside GKE Autopilot. If the Agent's namespace has a ResourceQuota on compute resources and no LimitRange that provides defaults, set `agents.containers.agentDataPlane.resources`, or set `datadog.dataPlane.enabled` to `false`, before upgrading: otherwise the quota rejects the new Agent pods and nodes are left without an Agent as the DaemonSet rolls out.
+
+## 3.285.1
+
+* Run the Agent container unconfined under AppArmor only for the mount scan of container images, which needs it: with `agents.podSecurity.apparmor.enabled`, `datadog.sbom.containerImage.uncompressedLayersSupport` true and `overlayFSDirectScan` false, on an Agent before 7.87.0 or an image with `agents.image.doNotCheckTag`. The in-place scan of Agent 7.87.0 and later, and the `overlayFSDirectScan` scan of earlier Agents, read the runtime storage under the default profile. Render the runtime storage volumes and set `DD_SBOM_CONTAINER_IMAGE_OVERLAYFS_DIRECT_SCAN` when `overlayFSDirectScan` is set without `uncompressedLayersSupport`. That combination rendered the mounts without their volumes, which the API rejects. The `SYS_ADMIN` capability serves the in-place scan from Agent 7.88.0, which uses it to find the directories that a later image layer replaced in containerd images. The 3.283.1 entry said Agent 7.87.0 does.
+
+## 3.285.0
+
+* Apply `agents.containers.agentDataPlane.securityContext` to the `agent-data-plane` container again. It stopped being rendered in 3.163.0, so the container ran without the documented default of `readOnlyRootFilesystem: true`, unlike the other Agent containers, and overrides had no effect.
+* Make Agent Data Plane internal telemetry collection opt-in with the new `datadog.dataPlane.telemetry.enabled` value, which defaults to `false`. Previously, enabling ADP always added an `openmetrics` autodiscovery check on the `agent-data-plane` container. Releases that set `datadog.dataPlane.enabled` and want to keep collecting ADP telemetry need to set `datadog.dataPlane.telemetry.enabled` to `true`.
+* Fix that `openmetrics` check on Agent 7.81.0 and later. ADP 1.2.0, first bundled with Agent 7.81.0, stopped serving internal telemetry on `agents.containers.agentDataPlane.telemetryApiPort` (5102) and serves it on `agents.containers.agentDataPlane.unprivilegedApiPort` (5100) instead, so the check failed with "connection refused" and collected no ADP metrics. On those versions, the check now scrapes the unprivileged API port, and the chart no longer sets `DD_DATA_PLANE_TELEMETRY_ENABLED` and `DD_DATA_PLANE_TELEMETRY_LISTEN_ADDR`, which ADP ignores. Older Agents keep the dedicated telemetry port when telemetry is enabled.
+
+## 3.284.0
+
+* Add `datadog.containerLifecycle.extendedSet` (default `true`, requiring Agent 7.85.0+), which sets `DD_CONTAINER_LIFECYCLE_EXTENDED_SET` on the Agent container to enable the extended set of container lifecycle events rather than termination events only.
+
+## 3.283.1
+
+* Stop setting `DD_SBOM_CONTAINER_IMAGE_USE_MOUNT` on Agent 7.87.0 and later, which scan container images in place by default, from the containerd snapshotter directories that `datadog.sbom.containerImage.uncompressedLayersSupport` mounts read-only. Images with `agents.image.doNotCheckTag` keep the variable, which a 7.87.0 or later Agent ignores with a warning. The Agent container keeps the `SYS_ADMIN` capability, which the in-place scan uses to find the directories that a later image layer replaced.
+
+## 3.283.0
+
+* [Host Profiler] Mark the Host Profiler as Limited Availability (LA). The `host-profiler` container and its seccomp setup init container now use the official `<registry>/ddot-ebpf` image, with the tag taken from `agents.image.tag` (like the standalone `ddot-collector` image), instead of `datadog/ddot-ebpf-dev:nightly-latest`. Requires Agent 7.86.0+ unless `agents.image.doNotCheckTag` is set, and fails to render with `useFIPSAgent` since ddot-ebpf has no FIPS variant. The experimental `datadog.hostProfiler.image` option is removed and has no effect; use `registry` to pull from a mirror.
+
+## 3.282.1
+
+* Create the OTel Collector ClusterRole rules for the Kubernetes Attributes Processor when it uses its new name, `k8s_attributes` (or `k8s_attributes/<name>`), in `datadog.otelCollector.config` or `otelAgentGateway.config`. Previously only the deprecated `k8sattributes` name was detected, so the processor was left without permission to read pods, namespaces and replicasets. The deprecated name is still supported.
+
+## 3.282.0
+
+* Leave the SBOM analyzers to the Agent by default: `datadog.sbom.host.analyzers` and `datadog.sbom.containerImage.analyzers` now default to `[]`, in place of `["os"]`, and the chart sets `DD_SBOM_HOST_ANALYZERS` and `DD_SBOM_CONTAINER_IMAGE_ANALYZERS` only from analyzers set in the values. Released Agents default to `["os"]`, so their scans stay the same, except where the analyzers come from `datadog.env`, `datadog.envDict`, `datadog.envFrom`, `agents.containers.agent.envFrom` or `agents.customAgentConfig`: the old default overrode those, and they now take effect. A release that sets either variable through `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` loses it on the first `helm upgrade` to this version: Helm's client-side upgrade (Helm 3, and Helm 4 on a release Helm 3 installed) patches away every entry of a name the chart stops listing. The next `helm upgrade`, or this one with `--force`, restores it. To pin OS packages alone, set the analyzers to `["os"]`.
+
+## 3.281.3
+
+* Mount the container and pod log volumes in the DaemonSet `otel-agent` container when `datadog.otelCollector.logs.enabled` is true and the OTel Collector config uses the File Log Receiver under its new name, `file_log` (or `file_log/<name>`). Previously only the deprecated `filelog` name was detected, so the receiver couldn't read `/var/log/pods` and `/var/log/containers`. The deprecated name is still supported.
+
+## 3.281.2
+
+* Use the `otlp_http` exporter name instead of its deprecated alias `otlphttp` in the default DaemonSet OTel config generated when `otelAgentGateway.enabled` is true and `datadog.otelCollector.config` is empty, for Agent 7.76.0+ (OTel Collector v0.144.0+) and when `agents.image.doNotCheckTag` is true. Older Agent images keep `otlphttp`, which their Collector requires.
+
+## 3.281.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.1.
+
+## 3.281.0
+
+* Add `datadog.gpuMonitoring.tracing.enabled` to inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` through the Cluster Agent admission controller (`DD_GPU_TRACING_ENABLED`, requires Cluster Agent 7.85.0+ and `datadog.gpuMonitoring.enabled`). `datadog.gpuMonitoring.tracing.ddTraceVersions` selects the injected tracer versions (`DD_GPU_TRACING_TRACER_VERSIONS`).
+
+## 3.280.0
+
+* Add `datadog.gpuMonitoring.vendor` (`nvidia` by default, or `amd`) to select the GPU vendor, as `features.gpu.vendor` does in the Datadog Operator. With `amd`, the Agent pods get no NVIDIA-only settings (`NVIDIA_VISIBLE_DEVICES`, `DD_ENABLE_NVML_DETECTION`, `CAP_MKNOD`, the NVIDIA device and driver library mounts), `datadog.gpuMonitoring.runtimeClassName: nvidia` is treated as no RuntimeClass, and on Agent 7.86.0+ the AMD GPU check is enabled (`DD_GPU_AMD_ENABLED`, `AMD_VISIBLE_DEVICES`). Unknown vendors fall back to `nvidia` with a warning; GKE Autopilot and GDC ignore `vendor`. No change on upgrade: `nvidia` is the default.
+
+## 3.279.2
+
+* Update `fips.image.tag` to `1.1.35` fixing CVEs and updating packages.
+
+## 3.279.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.0 ([#3033](https://github.com/DataDog/helm-charts/pull/3033)).
+
+## 3.279.0
+
+* Add `datadog.kueue.events.enabled` and `datadog.kaiScheduler.events.enabled` to send the Kueue Workload and KAI PodGroup events from the Cluster Agent leader (`job_scheduler_events` check, requires Cluster Agent 7.87.0+). The Kueue check is then configured with `collect_workload_events: false`. The chart does not configure the `kai_scheduler` check: set `collect_podgroup_events: false` on your own instances.
+
+## 3.278.0
+
+* Enable the Cluster Agent Private Action Runner's built-in Kubernetes remediation actions when `clusterAgent.privateActionRunner.k8sRemediationEnabled` is true, in addition to granting their RBAC. Extend remediation permissions for deployment rollback, StatefulSets, pod deletion, autoscalers, Jobs, and CronJobs. Requires a Cluster Agent image supporting `private_action_runner.kubernetes_remediations_enabled`.
+
+## 3.277.0
+
+* Add opt-in liveness and readiness probes to the DaemonSet `otel-agent` container (`enabled: false` by default). Set `agents.containers.otelAgent.livenessProbe.enabled: true` and/or `agents.containers.otelAgent.readinessProbe.enabled: true` to activate. When enabled, probes perform an HTTP GET on `healthPort` (default 13133, configurable via `agents.containers.otelAgent.healthPort`). The OTel config must define the `health_check` extension on `0.0.0.0:<healthPort>` and enable it in `service.extensions`; the extension auto-added by the DDOT converter binds to `localhost` and is not reachable by the kubelet.
+
+## 3.276.0
+
+* Bump Datadog Operator chart dependency to 2.33.0.
+* Bump Datadog CRD chart dependency to 2.26.0.
+* Bump Operator image tag to 1.32.0.
+
+## 3.275.1
+
+* Set `DD_DISCOVERY_ENABLED=false` on the Agent container when Service Discovery resolves to disabled on Linux (for example `datadog.discovery.enabled: false`). The Agent defaults `discovery.enabled` to true on Linux since 7.79.0, and `system-probe.yaml` is only mounted when system-probe is deployed, so the Agent kept polling a missing system-probe socket and logged `failed to get services` errors every minute. A user-provided `DD_DISCOVERY_ENABLED` in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` takes precedence.
+
+## 3.275.0
+
+* Bump datadog-csi-driver dependency version to `0.9.0`
+
+## 3.274.0
+
+* Add `datadog.kubernetesEvents.eventCollectionMode` to configure the `event_collection_mode` of the `kubernetes_apiserver` check (`poll` or `watch`). Requires Cluster Agent 7.81.1+.
+
+## 3.273.1
+
+* Mount the host's `/etc/passwd` read-only at `/host/etc/passwd` in eligible process containers for Agent >= 7.86.0, including 7.86.0+ prereleases. Older or unknown images, `agents.image.doNotCheckTag`, and GKE Autopilot keep `/etc/passwd` (with `agents.image.digest`, the tag still decides the version), and security mounts are unchanged. Autopilot support follows once a WorkloadAllowlist permitting `/host/etc/passwd` is published. Gohai username lookup remains a known limitation; see the README's process passwd mounts section.
+
+## 3.273.0
+
+* [PROF-16651][Host-Profiler] align runasroot setting with operator ([#3074](https://github.com/DataDog/helm-charts/pull/3074)).
+
+## 3.272.0
+
+* Add `cumulativetodelta` to the converter features of the OTel Agent Gateway and of the OTel Agent DaemonSet in the Gateway setup, and set `DD_OTELCOLLECTOR_GATEWAY_DAEMONSET=true` on that DaemonSet. The DaemonSet then converts cumulative metrics to delta before they reach the Gateway, so deltas stay correct with any number of Gateway replicas; the Gateway converts metrics sent to it directly, which is correct with one replica (the default). Requires Agent 7.83.0 or newer for the Gateway and an Agent release with DataDog/datadog-agent#59235 for the DaemonSet; older images ignore these settings.
+
+## 3.271.0
+
+* Config sync now uses the Agent IPC unix socket instead of the `agent_ipc` TCP port on linux, when the agent image supports it (7.85.0+): `DD_AGENT_IPC_USE_SOCKET` is set instead of `DD_AGENT_IPC_PORT` on the Agent, OTel Agent, host profiler and system-probe containers. The socket is created in the shared run_path volume mounted across the agent containers, which is also mounted in system-probe when config sync is enabled for direct send. Windows, GKE Autopilot, GKE GDC and older agent images keep the TCP port.
 
 ## 3.270.1
 

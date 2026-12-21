@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.1
+
+* Update Docker image to `v0.1.38`.
+* Add `indexer.serviceTrafficDistribution` to set the indexer Service's [`trafficDistribution`](https://kubernetes.io/docs/reference/networking/virtual-ips/#traffic-distribution) (e.g. `PreferSameZone`, or `PreferClose` on Kubernetes < 1.34), keeping traffic from in-cluster senders such as the intake or Observability Pipelines Workers in their zone. Unset by default. Only set it when senders are spread across zones like the indexers: each zone's requests then stay on that zone's indexers whatever their load, while the HPA scales on the average across all zones.
+* Tune the default indexer and compactor HPAs. The indexer HPA scales up by the larger of 50% or 4 pods every 30s and scales down after a 300s window by the larger of 25% or 3 pods per minute, with no scale-up tolerance and a 10% scale-down tolerance. The compactor HPA targets 75% CPU, scales up by up to 100% every 15s, and scales down after a 300s window. HPA `tolerance` fields are only rendered on Kubernetes 1.35+, where the `HPAConfigurableTolerance` feature gate is enabled by default.
+* Add `indexer.indexingMode` (`standard` by default, or `dedicated`). `dedicated`: each stream of incoming data is indexed by its own capacity, and the cluster grows and shrinks that capacity with traffic. This produces fewer, larger splits (lower S3 request and compaction cost) and reacts to load changes within seconds. Meant to run with indexer autoscaling (`indexer.autoscaling.enabled`); on a fixed-size cluster, traffic spikes are absorbed as backpressure instead of new capacity. With `standard`, rendered manifests are unchanged. With `dedicated` (presets in `indexing-modes.yaml`):
+  * The node config `ingest_api` gets the dedicated presets (24 MiB shard throughput limit, 1000 GiB burst limit, and faster shard scale-up and scale-down). Keys set in `config.ingest_api` take precedence, and preset WAL sizes still apply.
+  * The control plane gets `QW_DEFAULT_LOAD_PER_SHARD=3200`, `QW_ENABLE_LOCAL_SINGLE_SHARD_PIPELINES=true` and `QW_ENABLE_CLUSTER_PIPELINE_CAP=true`. A value from `control_plane.extraEnv` or `environment` takes precedence.
+  * Indexers get `QW_TOKIO_BLOCKING_RUNTIME_NUM_THREADS` at twice the CPU request (or the CPU limit when no request is set) rounded up to whole cores, from `indexer.resources` or the `indexer.podSize` preset. A value from `indexer.extraEnv` or `environment` takes precedence.
+  * Requires image `v0.1.38` or newer. The chart fails to render with an older semver `image.tag`.
+
+## 0.7.0
+
+* Update Docker image to `v0.1.37`.
+* **Indexer sizing:** lower the indexer WAL budget (`ingest_api.max_queue_memory_usage`) for `large` (1.5 → 0.8 GiB), `xlarge` (3.6 → 2.4 GiB) and `2xlarge` (8.1 → 7.2 GiB), and raise it for `4xlarge` (17.1 → 21.6 GiB). The WAL disk budget (`max_queue_disk_usage`) stays at 2× the WAL memory.
+* Sizing-map indexers now get a CPU limit rounded up from their CPU request to the next whole core: `2000m`, `4000m`, `8000m`, and `16000m` for `large` through `4xlarge`. CPU requests, searchers, and explicit `indexer.resources` overrides are unchanged.
+* **Breaking**: remove the `6xlarge` and `8xlarge` indexer pod sizes. Searcher sizes are unchanged.
+* Change the default document clustering (`config.docs_clustering`) to group logs by `source` and `service` together, then by `status`, then by tokenized `message`. The structure fingerprint is no longer used, and `service` now distinguishes logs when `source` is not set.
+
 ## 0.6.0
 
 * Update Docker image to `v0.1.36`.

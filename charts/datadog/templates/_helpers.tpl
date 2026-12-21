@@ -12,7 +12,7 @@
 {{- $version = "6.55.1" -}}
 {{- end -}}
 {{- if and (eq $length 1) (or (eq $version "7") (eq $version "latest")) -}}
-{{- $version = "7.84.6" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -25,7 +25,7 @@
 {{- $version := .Values.clusterChecksRunner.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.84.6" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -37,7 +37,7 @@
 {{- $version := .Values.clusterAgent.image.tag | toString -}}
 {{- $length := len (split "." $version) -}}
 {{- if and (eq $length 1) (eq $version "latest") -}}
-{{- $version = "7.84.6" -}}
+{{- $version = "7.86.3" -}}
 {{- end -}}
 {{- $version -}}
 {{- end -}}
@@ -150,6 +150,25 @@ false
 {{- end -}}
 {{- end -}}
 
+{{/*
+Return true if config sync should use the agent IPC unix socket instead of the TCP port.
+Requires linux, a shared run_path volume (not available on GKE Autopilot or GDC) and an
+agent image with socket support (7.85.0+); older images ignore the setting and would lose
+config sync, so they keep the port. Custom images (agents.image.doNotCheckTag) are assumed
+to support it.
+*/}}
+{{- define "should-use-agent-ipc-socket" -}}
+{{- if not (and (eq .Values.targetSystem "linux") (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc)) -}}
+false
+{{- else if .Values.agents.image.doNotCheckTag -}}
+true
+{{- else if semverCompare ">=7.85.0-0" (include "get-agent-version" .) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
 {{- define "check-version" -}}
 {{- if not .Values.agents.image.doNotCheckTag -}}
 {{- $version := (include "get-agent-version" .) -}}
@@ -160,6 +179,85 @@ false
 {{- fail "datadog.networkPath.collector.filters requires a stable Datadog Agent 7.83.2 or newer. Set agents.image.tag to an explicit stable version 7.83.2 or newer. For a verified compatible prerelease or custom image, set agents.image.doNotCheckTag=true." -}}
 {{- end -}}
 {{- end -}}
+{{- end -}}
+
+{{/*
+First Agent release supporting each non-NVIDIA GPU vendor. A vendor missing here is unknown.
+*/}}
+{{- define "gpu-monitoring-vendor-min-versions" -}}
+amd: ">=7.86.0-0"
+{{- end -}}
+
+{{/*
+Return the GPU vendor of the nodes: datadog.gpuMonitoring.vendor if it is known, otherwise nvidia, as
+features.gpu.vendor in the Operator. GKE Autopilot and GDC always use nvidia: they have no non-NVIDIA GPUs.
+*/}}
+{{- define "gpu-monitoring-vendor" -}}
+{{- $vendor := .Values.datadog.gpuMonitoring.vendor | default "nvidia" | toString -}}
+{{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled (hasKey $minVersions $vendor) (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
+{{- $vendor -}}
+{{- else -}}
+nvidia
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Agent supports the check of the non-NVIDIA GPU vendor. agents.image.doNotCheckTag skips the
+version check, and any other tag that is not a version fails it.
+*/}}
+{{- define "gpu-monitoring-vendor-check-enabled" -}}
+{{- $vendor := include "gpu-monitoring-vendor" . -}}
+{{- $minVersions := include "gpu-monitoring-vendor-min-versions" . | fromYaml -}}
+{{- $version := include "get-agent-version" . -}}
+{{- if and (ne $vendor "nvidia") (or .Values.agents.image.doNotCheckTag (and (regexMatch "^v?[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $version) (semverCompare (get $minVersions $vendor | toString) $version))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if system-probe should collect GPU driver events from the kernel log (/dev/kmsg).
+Requires privileged GPU monitoring. Not available on GKE Autopilot and GDC, whose WorkloadAllowlist
+doesn't allow the SYSLOG capability or the /dev/kmsg hostPath.
+*/}}
+{{- define "should-enable-gpu-driver-events" -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.privilegedMode (.Values.datadog.gpuMonitoring.driverEvents | default dict).enabled (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return the RuntimeClass of the agent pods for GPU monitoring ("" = none). datadog.gpuMonitoring.runtimeClassName
+is used as given, except that nvidia is treated as none for a non-NVIDIA vendor (their nodes have no nvidia
+RuntimeClass).
+*/}}
+{{- define "gpu-monitoring-runtime-class-name" -}}
+{{- $rc := .Values.datadog.gpuMonitoring.runtimeClassName | default "" | toString -}}
+{{- if not (and (eq $rc "nvidia") (ne (include "gpu-monitoring-vendor" .) "nvidia")) -}}
+{{- $rc -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the user sets the env var .name on the core agent container through datadog.env,
+datadog.envDict, agents.containers.agent.env or agents.containers.agent.envDict.
+*/}}
+{{- define "agent-container-sets-env" -}}
+{{- $values := .root.Values -}}
+{{- $found := false -}}
+{{- range (concat (default list $values.datadog.env) (default list $values.agents.containers.agent.env)) -}}
+{{- if eq (default "" .name) $.name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- if or (hasKey (default dict $values.datadog.envDict) .name) (hasKey (default dict $values.agents.containers.agent.envDict) .name) -}}
+{{- $found = true -}}
+{{- end -}}
+{{- $found -}}
 {{- end -}}
 
 {{- define "check-dca-version" -}}
@@ -342,11 +440,59 @@ false
 {{- end -}}
 
 {{/*
+Return true if the Cluster Agent admission controller should inject the GPU tracer into GPU workloads.
+Requires datadog.gpuMonitoring.tracing.enabled, GPU monitoring, the admission controller, and Cluster Agent 7.85.0 or newer.
+*/}}
+{{- define "should-enable-gpu-tracing" -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.tracing.enabled .Values.clusterAgent.admissionController.enabled (eq (include "should-deploy-cluster-agent" .) "true") (or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.85.0-0" (include "get-cluster-agent-version" .))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if KAI Scheduler metadata collection should be enabled in the Cluster Agent.
 Requires datadog.kaiScheduler.enabled, a deployed Cluster Agent, and Cluster Agent 7.86.0 or newer.
 */}}
 {{- define "should-enable-kai-scheduler" -}}
 {{- if and .Values.datadog.kaiScheduler.enabled (eq (include "should-deploy-cluster-agent" .) "true") (or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.86.0-0" (include "get-cluster-agent-version" .))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Cluster Agent job_scheduler_events check can run: leader election is on
+(the check only emits from the leader) and the Cluster Agent is 7.87.0 or newer.
+*/}}
+{{- define "job-scheduler-events-supported" -}}
+{{- if and .Values.datadog.leaderElection (or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.87.0-0" (include "get-cluster-agent-version" .))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Cluster Agent should send the Kueue Workload events, in place of the Kueue check.
+Requires datadog.kueue.events.enabled, Kueue support in the Cluster Agent, and job-scheduler-events-supported.
+*/}}
+{{- define "should-enable-kueue-events" -}}
+{{- if and .Values.datadog.kueue.events.enabled (eq (include "should-enable-kueue" .) "true") (eq (include "job-scheduler-events-supported" .) "true") -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Cluster Agent should send the KAI PodGroup events, in place of the kai_scheduler check.
+Requires datadog.kaiScheduler.events.enabled, KAI Scheduler support in the Cluster Agent, and job-scheduler-events-supported.
+*/}}
+{{- define "should-enable-kai-scheduler-events" -}}
+{{- if and .Values.datadog.kaiScheduler.events.enabled (eq (include "should-enable-kai-scheduler" .) "true") (eq (include "job-scheduler-events-supported" .) "true") -}}
 true
 {{- else -}}
 false
@@ -441,13 +587,91 @@ host-profiler-{{ include "ddot-ebpf-image" . | sha256sum | trunc 8 }}{{- if .Val
 {{- end -}}
 
 {{/*
+Return the value the agent container gets for an environment variable from the chart values, or `__unset__`.
+
+The last definition in the agent container's env wins. With `common` true, `datadog.env` and `datadog.envDict` are
+considered first; they come before the chart's own variables in the agent container, so pass false for variables the
+chart sets itself. `agents.containers.agent.env` and `agents.containers.agent.envDict` come last.
+Usage: include "agent-env-value-in-values" (dict "root" . "name" "DD_FOO" "common" true)
+*/}}
+{{- define "agent-env-value-in-values" -}}
+{{- $name := .name -}}
+{{- $values := .root.Values -}}
+{{- $value := "__unset__" -}}
+{{- if .common -}}
+{{- range $values.datadog.env -}}
+{{- if eq .name $name -}}{{- $value = toString .value -}}{{- end -}}
+{{- end -}}
+{{- if hasKey $values.datadog.envDict $name -}}{{- $value = toString (get $values.datadog.envDict $name) -}}{{- end -}}
+{{- end -}}
+{{- range $values.agents.containers.agent.env -}}
+{{- if eq .name $name -}}{{- $value = toString .value -}}{{- end -}}
+{{- end -}}
+{{- if hasKey $values.agents.containers.agent.envDict $name -}}{{- $value = toString (get $values.agents.containers.agent.envDict $name) -}}{{- end -}}
+{{- $value -}}
+{{- end -}}
+
+{{/*
+Return true if the chart values turn off DogStatsD in the core Agent or ADP's DogStatsD pipeline.
+
+With `use_dogstatsd: false`, the Agent forces `data_plane.dogstatsd.enabled` to false, which leaves Agent Data Plane
+with no pipeline: it exits and crash-loops. `DD_DATA_PLANE_ENABLED` or `DD_DATA_PLANE_DOGSTATSD_ENABLED` set to false
+in the agent container's own env overrides the chart's values for them, with the same result. Environment variables
+take precedence over `datadog.yaml`, and `agents.customAgentConfig` only reaches the Agent with `agents.useConfigMap`.
+Values from `envFrom` or other config sources can't be seen here.
+*/}}
+{{- define "data-plane-dogstatsd-disabled-in-values" -}}
+{{- $falsy := list "false" "f" "0" -}}
+{{- $useDogstatsd := include "agent-env-value-in-values" (dict "root" . "name" "DD_USE_DOGSTATSD" "common" true) -}}
+{{- if and (eq $useDogstatsd "__unset__") .Values.agents.useConfigMap .Values.agents.customAgentConfig (hasKey .Values.agents.customAgentConfig "use_dogstatsd") -}}
+{{- $useDogstatsd = toString .Values.agents.customAgentConfig.use_dogstatsd -}}
+{{- end -}}
+{{- $dataPlane := include "agent-env-value-in-values" (dict "root" . "name" "DD_DATA_PLANE_ENABLED" "common" false) -}}
+{{- $dataPlaneDogstatsd := include "agent-env-value-in-values" (dict "root" . "name" "DD_DATA_PLANE_DOGSTATSD_ENABLED" "common" false) -}}
+{{- if or (has (lower $useDogstatsd) $falsy) (has (lower $dataPlane) $falsy) (has (lower $dataPlaneDogstatsd) $falsy) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if the Data Plane feature is enabled, resolving the default when datadog.dataPlane.enabled is omitted.
+
+An explicit true/false always wins. When omitted, the Data Plane is enabled by default on Linux for Agent 7.84.0
+or later, mirroring the Datadog Operator's Linux Agent Data Plane default. The default stays off when the Agent
+version can't be determined (`agents.image.doNotCheckTag`, `agents.image.digest`, or a non-semver tag), when no data
+pipeline is enabled (including DogStatsD turned off in the core Agent or ADP through the chart values), on GKE
+Autopilot clusters without WorkloadAllowlist support, and on GKE Autopilot with `agents.useConfigMap` (the
+WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the agent-data-plane container).
+*/}}
+{{- define "data-plane-enabled" -}}
+{{- if not (eq .Values.datadog.dataPlane.enabled nil) -}}
+{{- if .Values.datadog.dataPlane.enabled -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- else if and (eq .Values.targetSystem "linux") (not .Values.agents.image.doNotCheckTag) (not .Values.agents.image.digest) .Values.datadog.dataPlane.dogstatsd.enabled (ne (include "data-plane-dogstatsd-disabled-in-values" .) "true") (not (and .Values.providers.gke.autopilot (eq (include "gke-autopilot-workloadallowlists-enabled" .) "false"))) (not (and .Values.providers.gke.autopilot .Values.agents.useConfigMap)) -}}
+{{- $version := include "get-agent-version" . -}}
+{{- if and (regexMatch "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([-.+][0-9A-Za-z.-]+)?$" $version) (semverCompare ">=7.84.0-0" $version) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if Agent Data Plane needs to be deployed
 
 This considers both whether or not the Data Plane feature is enabled and whether or not there's at least one
 data pipeline enabled
 */}}
 {{- define "should-enable-data-plane" -}}
-{{- if and .Values.datadog.dataPlane.enabled  (not .Values.providers.gke.gdc) -}}
+{{- if and (eq (include "data-plane-enabled" .) "true") (not .Values.providers.gke.gdc) -}}
 {{- if and (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.74.0" (include "get-agent-version" .)) -}}
 {{- fail "Agent Data Plane requires Datadog Agent 7.74 or newer." -}}
 {{- end -}}
@@ -458,6 +682,33 @@ true
 {{- end -}}
 {{- else -}}
 false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true if Agent Data Plane serves its internal telemetry on a dedicated listener
+(`agents.containers.agentDataPlane.telemetryApiPort`).
+
+ADP 1.2.0 (first bundled with Agent 7.81.0) dropped that listener and serves telemetry on its unprivileged API
+(`agents.containers.agentDataPlane.unprivilegedApiPort`) instead. Images with `agents.image.doNotCheckTag` are
+assumed to be recent.
+*/}}
+{{- define "data-plane-has-dedicated-telemetry-listener" -}}
+{{- if and (not .Values.agents.image.doNotCheckTag) (semverCompare "<7.81.0-0" (include "get-agent-version" .)) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return the port Agent Data Plane serves its internal telemetry (`/metrics`) on.
+*/}}
+{{- define "data-plane-telemetry-port" -}}
+{{- if eq (include "data-plane-has-dedicated-telemetry-listener" .) "true" -}}
+{{- .Values.agents.containers.agentDataPlane.telemetryApiPort -}}
+{{- else -}}
+{{- .Values.agents.containers.agentDataPlane.unprivilegedApiPort -}}
 {{- end -}}
 {{- end -}}
 
@@ -478,13 +729,13 @@ Return env var settings for Core Agent when Data Plane feature is enabled
 {{- end -}}
 
 {{/*
-Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole
+Return true if k8s_attributes (or deprecated k8sattributes) processor RBAC rules should be added to the OTel Agent ClusterRole
 */}}
 {{- define "should-add-otel-agent-k8sattributes-rules" -}}
 {{- $return := false }}
 {{- $config := .Values.datadog.otelCollector.config | default "" | fromYaml }}
 {{- range $key, $val := $config.processors }}
-  {{- if hasPrefix "k8sattributes" $key }}
+  {{- if or (hasPrefix "k8s_attributes" $key) (hasPrefix "k8sattributes" $key) }}
     {{- if or (empty $val) (empty $val.passthrough) }}
       {{- $return = true }}
     {{- end }}
@@ -495,13 +746,13 @@ Return true if k8sattributes RBAC rules should be added to the OTel Agent Cluste
 
 
 {{/*
-Return true if k8sattributes RBAC rules should be added to the OTel Agent ClusterRole in Gateway
+Return true if k8s_attributes (or deprecated k8sattributes) processor RBAC rules should be added to the OTel Agent ClusterRole in Gateway
 */}}
 {{- define "should-add-otel-agent-gateway-k8sattributes-rules" -}}
 {{- $return := false }}
 {{- $config := .Values.otelAgentGateway.config | default "" | fromYaml }}
 {{- range $key, $val := $config.processors }}
-  {{- if hasPrefix "k8sattributes" $key }}
+  {{- if or (hasPrefix "k8s_attributes" $key) (hasPrefix "k8sattributes" $key) }}
     {{- if or (empty $val) (empty $val.passthrough) }}
       {{- $return = true }}
     {{- end }}
@@ -511,13 +762,13 @@ Return true if k8sattributes RBAC rules should be added to the OTel Agent Cluste
 {{- end -}}
 
 {{/*
-Return true if conatiner and pod logs volumes should be mounted in the OTel Agent container
+Return true if container and pod logs volumes should be mounted in the OTel Agent container (config uses the file_log receiver, or its deprecated name filelog)
 */}}
 {{- define "should-mount-logs-for-otel-agent" -}}
 {{- $return := false }}
 {{- $config := .Values.datadog.otelCollector.config | default "" | fromYaml }}
 {{- range $key, $val := $config.receivers }}
-  {{- if hasPrefix "filelog" $key }}
+  {{- if or (hasPrefix "file_log" $key) (hasPrefix "filelog" $key) }}
     {{- $return = true }}
   {{- end }}
 {{- end }}
@@ -525,13 +776,13 @@ Return true if conatiner and pod logs volumes should be mounted in the OTel Agen
 {{- end -}}
 
 {{/*
-Return true if container and pod logs volumes should be mounted in the OTel Agent container in Gateway
+Return true if container and pod logs volumes should be mounted in the OTel Agent container in Gateway (config uses the file_log receiver, or its deprecated name filelog)
 */}}
 {{- define "should-mount-logs-for-otel-agent-gateway" -}}
 {{- $return := false }}
 {{- $config := .Values.otelAgentGateway.config | default "" | fromYaml }}
 {{- range $key, $val := $config.receivers }}
-  {{- if hasPrefix "filelog" $key }}
+  {{- if or (hasPrefix "file_log" $key) (hasPrefix "filelog" $key) }}
     {{- $return = true }}
   {{- end }}
 {{- end }}
@@ -545,6 +796,87 @@ Return secret name to be used based on provided values.
 {{- define "datadog.apiSecretName" -}}
 {{- $fullName := include "datadog.fullname" . -}}
 {{- default $fullName .Values.datadog.apiKeyExistingSecret | quote -}}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.enabled" -}}
+{{- if and .Values.datadog.workloadIdentity .Values.datadog.workloadIdentity.enabled -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.mountPath" -}}/var/run/secrets/datadoghq.com/workload-identity{{- end -}}
+
+{{- define "datadog.workloadIdentity.volume" -}}
+- name: datadog-workload-identity
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ printf "datadog/%s" .Values.datadog.workloadIdentity.orgUUID | quote }}
+          expirationSeconds: {{ .Values.datadog.workloadIdentity.oidc.expirationSeconds | int64 }}
+          path: token
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.volumeMount" -}}
+- name: datadog-workload-identity
+  mountPath: {{ include "datadog.workloadIdentity.mountPath" . }}
+  readOnly: true
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.env" -}}
+- name: DD_DELEGATED_AUTH_PROVIDER
+  value: oidc
+- name: DD_DELEGATED_AUTH_ORG_UUID
+  value: {{ .Values.datadog.workloadIdentity.orgUUID | quote }}
+- name: DD_DELEGATED_AUTH_OIDC_TOKEN_FILE
+  value: {{ printf "%s/token" (include "datadog.workloadIdentity.mountPath" .) | quote }}
+{{- if eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true" }}
+- name: DD_DELEGATED_AUTH_REFRESH_INTERVAL_MINS
+  value: {{ .Values.datadog.workloadIdentity.refreshIntervalMins | int | quote }}
+{{- end }}
+{{- end -}}
+
+{{- define "datadog.workloadIdentity.refreshIntervalSet" -}}
+{{- $mins := .Values.datadog.workloadIdentity.refreshIntervalMins -}}
+{{- if and (not (kindIs "invalid" $mins)) (ne (toString $mins) "") -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{- define "check-workload-identity" -}}
+{{- if eq (include "datadog.workloadIdentity.enabled" .) "true" -}}
+{{- if not (or .Values.datadog.apiKey .Values.datadog.apiKeyExistingSecret) -}}
+{{- fail "datadog.workloadIdentity requires datadog.apiKey or datadog.apiKeyExistingSecret: the Agents use it until their first token exchange succeeds." -}}
+{{- end -}}
+{{- if ne (toString .Values.datadog.workloadIdentity.provider) "oidc" -}}
+{{- fail "datadog.workloadIdentity.provider must be oidc." -}}
+{{- end -}}
+{{- if not .Values.datadog.workloadIdentity.orgUUID -}}
+{{- fail "datadog.workloadIdentity.enabled requires datadog.workloadIdentity.orgUUID." -}}
+{{- end -}}
+{{- if not (regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" (toString .Values.datadog.workloadIdentity.orgUUID)) -}}
+{{- fail "datadog.workloadIdentity.orgUUID must be a UUID." -}}
+{{- end -}}
+{{- if ne .Values.targetSystem "linux" -}}
+{{- fail "datadog.workloadIdentity is only supported on Linux nodes." -}}
+{{- end -}}
+{{- if or .Values.providers.gke.autopilot .Values.providers.gke.gdc -}}
+{{- fail "datadog.workloadIdentity is not supported on GKE Autopilot or GDC: the WorkloadAllowlist does not cover its token volume." -}}
+{{- end -}}
+{{- if or .Values.datadog.otelCollector.enabled .Values.otelAgentGateway.enabled -}}
+{{- fail "datadog.workloadIdentity does not support the OTel collector or gateway yet: they read DD_API_KEY directly." -}}
+{{- end -}}
+{{- if lt (.Values.datadog.workloadIdentity.oidc.expirationSeconds | int64) 600 -}}
+{{- fail "datadog.workloadIdentity.oidc.expirationSeconds must be at least 600." -}}
+{{- end -}}
+{{- if and (eq (include "datadog.workloadIdentity.refreshIntervalSet" .) "true") (lt (.Values.datadog.workloadIdentity.refreshIntervalMins | int64) 1) -}}
+{{- fail "datadog.workloadIdentity.refreshIntervalMins must be at least 1." -}}
+{{- end -}}
+{{- if and .Values.agents.enabled (not .Values.agents.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-agent-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Agent 7.88.0 or newer. Set agents.image.tag, or set agents.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- if and (eq (include "should-deploy-cluster-agent" .) "true") (not .Values.clusterAgent.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Cluster Agent 7.88.0 or newer. Set clusterAgent.image.tag, or set clusterAgent.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- if and (eq (include "should-deploy-cluster-agent" .) "true") (eq (include "should-enable-cluster-check-workers" .) "true") (not .Values.clusterChecksRunner.image.doNotCheckTag) (not (semverCompare ">=7.88.0-0" (include "get-cluster-checks-runner-version" .))) -}}
+{{- fail "datadog.workloadIdentity requires Cluster Checks Runner 7.88.0 or newer. Set clusterChecksRunner.image.tag, or set clusterChecksRunner.image.doNotCheckTag=true for a verified prerelease or custom image." -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
@@ -808,14 +1140,20 @@ Return a remote otel-agent based on `.Values` (passed as .)
 {{- end -}}
 
 {{/*
-Return the ddot-ebpf image path (only available in Docker Hub)
+Return the host profiler (ddot-ebpf) image path. Like the standalone ddot-collector image, only the
+tag is taken from `agents.image`: the image is resolved as `<registry>/ddot-ebpf:<agents.image.tag>`.
+The `-jmx` and `-full` suffixes are dropped since ddot-ebpf has no such variants.
 */}}
 {{- define "ddot-ebpf-image" -}}
-{{- if .Values.datadog.hostProfiler.image -}}
-{{ .Values.datadog.hostProfiler.image }}
-{{- else -}}
-datadog/ddot-ebpf-dev:nightly-latest
+{{- if eq (include "use-fips-images" .Values) "true" -}}
+{{- fail "The Host Profiler (ddot-ebpf) image has no FIPS variant. Set datadog.hostProfiler.enabled to false or useFIPSAgent to false." -}}
 {{- end -}}
+{{- $tag := .Values.agents.image.tag | toString | trimSuffix "-jmx" | trimSuffix "-full" -}}
+{{/* Floating tags (e.g. `latest`, `7`) resolve to the chart fallback version in `get-agent-version`, so skip the version guard for them. */}}
+{{- if and (not .Values.agents.image.doNotCheckTag) (contains "." $tag) (semverCompare "<7.86.0-0" (include "get-agent-version" .)) -}}
+{{- fail "The Host Profiler (ddot-ebpf) image is only available from 7.86.0. Upgrade agents.image.tag to 7.86.0+ or set agents.image.doNotCheckTag to true." -}}
+{{- end -}}
+{{ include "image-path" (dict "root" .Values "image" (dict "name" "ddot-ebpf" "tag" $tag)) }}
 {{- end -}}
 
 {{/*
@@ -1414,6 +1752,17 @@ false
 {{- end -}}
 
 {{/*
+Return true if the Cluster Agent supports the event_collection_mode option of the kubernetes_apiserver check
+*/}}
+{{- define "kubernetes-event-collection-mode-supported" -}}
+{{- if or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.81.1-0" (include "get-cluster-agent-version" .)) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if we can enable Service Internal Traffic Policy
 */}}
 {{- define "enable-service-internal-traffic-policy" -}}
@@ -1526,7 +1875,7 @@ securityContext:
     {{ toYaml .securityContext.windowsOptions }}
   {{- end -}}
 {{- else }}
-{{- if or .securityContext .sysAdmin .mknod .packetCapture (and .seccomp .kubeversion (semverCompare ">=1.19.0" .kubeversion)) (and .apparmor .kubeversion (semverCompare ">=1.30.0" .kubeversion)) -}}
+{{- if or .securityContext .sysAdmin .mknod .syslog .packetCapture (and .seccomp .kubeversion (semverCompare ">=1.19.0" .kubeversion)) (and .apparmor .kubeversion (semverCompare ">=1.30.0" .kubeversion)) -}}
   {{- /* Define default values for the added capabilities and securityContext */ -}}
   {{- $addedCapabilities := list -}}
   {{- $securityContext := dict -}}
@@ -1543,6 +1892,9 @@ securityContext:
   {{- end -}}
   {{- if .kill -}}
     {{- $addedCapabilities = append $addedCapabilities "KILL" -}}
+  {{- end -}}
+  {{- if and .syslog (not (has "SYSLOG" $addedCapabilities)) -}}
+    {{- $addedCapabilities = append $addedCapabilities "SYSLOG" -}}
   {{- end -}}
   {{- if .packetCapture -}}
     {{- range list "SYS_ADMIN" "SYS_RESOURCE" "NET_ADMIN" "NET_RAW" "IPC_LOCK" -}}
@@ -1866,6 +2218,39 @@ Create RBACs for custom resources
 {{- end -}}
 
 {{/*
+  Return true if the Agent scans container images through a mount, which needs
+  DD_SBOM_CONTAINER_IMAGE_USE_MOUNT and the unconfined AppArmor profile. Agents
+  before 7.87.0 do with uncompressedLayersSupport and without
+  overlayFSDirectScan. Agent 7.87.0 and later scan in place by default. Custom
+  images (agents.image.doNotCheckTag) count as older: they get the variable,
+  which Agent 7.87.0 and later ignore with a warning, where the other guess
+  would stop the mount scan of an older Agent.
+*/}}
+{{- define "should-set-sbom-container-image-use-mount" -}}
+  {{- if not (and (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan)) -}}
+    false
+  {{- else if .Values.agents.image.doNotCheckTag -}}
+    true
+  {{- else if semverCompare ">=7.87.0-0" (include "get-agent-version" .) -}}
+    false
+  {{- else -}}
+    true
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the Agent container mounts the container runtime storage to
+  scan container images.
+*/}}
+{{- define "should-mount-sbom-container-image-storage" -}}
+  {{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") (or .Values.datadog.sbom.containerImage.uncompressedLayersSupport .Values.datadog.sbom.containerImage.overlayFSDirectScan) -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
   Return true if SBOM collection for host filesystems is enabled
 */}}
 {{- define "should-enable-sbom-host-fs-collection" -}}
@@ -1874,6 +2259,37 @@ Create RBACs for custom resources
   {{- else -}}
     false
   {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the core agent container mounts the host root at /host/root for host SBOM.
+  Values that mount /host/root themselves through agents.volumeMounts keep their mount.
+*/}}
+{{- define "should-mount-host-root-for-sbom-host" -}}
+  {{- $mounted := false -}}
+  {{- range (default list .Values.agents.volumeMounts) -}}
+    {{- if eq (clean (toString (default "" .mountPath))) "/host/root" -}}
+      {{- $mounted = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq (include "should-enable-sbom-host-fs-collection" .) "true") (not $mounted) -}}
+    true
+  {{- else -}}
+    false
+  {{- end -}}
+{{- end -}}
+
+{{/*
+  Return true if the values define a volume named hostroot through agents.volumes.
+*/}}
+{{- define "agents-volumes-define-hostroot" -}}
+  {{- $found := false -}}
+  {{- range (default list .Values.agents.volumes) -}}
+    {{- if eq (toString (default "" .name)) "hostroot" -}}
+      {{- $found = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $found -}}
 {{- end -}}
 
 {{/*
@@ -2012,6 +2428,26 @@ false
   {{- else -}}
     false
   {{- end -}}
+{{- end -}}
+
+{{/*
+  Returns the process passwd mount path: /host/etc/passwd for Agent 7.86.0+, otherwise /etc/passwd.
+  Both paths use the passwd volume. GKE Autopilot will need a separate host-passwd volume for
+  /host/etc/passwd because Warden matches allowlisted volumeMounts by name.
+*/}}
+{{- define "process-passwd-mount-path" -}}
+{{- if .Values.agents.image.doNotCheckTag -}}
+{{- /* The tag is not a version, so keep the mount every Agent supports. */ -}}
+/etc/passwd
+{{- else if .Values.providers.gke.autopilot -}}
+{{- /* GKE Autopilot keeps /etc/passwd until a published WorkloadAllowlist permits /host/etc/passwd. */ -}}
+/etc/passwd
+{{- else if semverCompare ">=7.86.0-0" (include "get-agent-version" .) -}}
+{{- /* -0 includes 7.86.0+ prereleases (RC/devel), matching the chart's other Agent feature guards. */ -}}
+/host/etc/passwd
+{{- else -}}
+/etc/passwd
+{{- end -}}
 {{- end -}}
 
 {{/*

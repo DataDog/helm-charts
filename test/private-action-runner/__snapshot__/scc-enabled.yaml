@@ -6,10 +6,10 @@ metadata:
   name: scc-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scc-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -89,10 +89,10 @@ metadata:
   name: scc-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scc-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
 spec:
   minReadySeconds: 10
@@ -104,18 +104,18 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: private-action-runner-1.31.0
+        helm.sh/chart: private-action-runner-1.32.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: scc-test
-        app.kubernetes.io/version: "v1.22.2"
+        app.kubernetes.io/version: "v1.22.3"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 36b028dc375873246d174cb4d4bc44532d6116ab7aa2c372fc9d58393368840e
+        checksum/values: 63a4da058ad9fbc04a5b24de8122f60e730c00ecd1454821fbf0fbcde3570e2a
     spec:
       serviceAccountName: scc-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.2"
+          image: "gcr.io/datadoghq/private-action-runner:v1.22.3"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -145,10 +145,10 @@ apiVersion: security.openshift.io/v1
 metadata:
   name: scc-test-private-action-runner
   labels:
-    helm.sh/chart: private-action-runner-1.31.0
+    helm.sh/chart: private-action-runner-1.32.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scc-test
-    app.kubernetes.io/version: "v1.22.2"
+    app.kubernetes.io/version: "v1.22.3"
     app.kubernetes.io/managed-by: Helm
 users:
 - system:serviceaccount:datadog-agent:scc-test-private-action-runner

@@ -5,7 +5,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.31.2
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 ---
@@ -158,7 +158,7 @@ data:
           http:
              endpoint: 0.0.0.0:4318
     exporters:
-      otlphttp:
+      otlp_http:
         endpoint: http://datadog-otel-agent-gateway:4318
         tls:
           insecure: true
@@ -179,15 +179,15 @@ data:
         traces:
           receivers: [otlp]
           processors: [infraattributes]
-          exporters: [otlphttp, datadog/connector]
+          exporters: [otlp_http, datadog/connector]
         metrics:
           receivers: [otlp, datadog/connector]
           processors: [infraattributes]
-          exporters: [otlphttp]
+          exporters: [otlp_http]
         logs:
           receivers: [otlp]
           processors: [infraattributes]
-          exporters: [otlphttp]
+          exporters: [otlp_http]
 kind: ConfigMap
 metadata:
   annotations: {}
@@ -509,7 +509,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.31.2
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
 rules:
   - nonResourceURLs:
@@ -708,6 +708,7 @@ rules:
       - horizontalpodautoscalers
     verbs:
       - list
+      - patch
       - watch
   - apiGroups:
       - autoscaling.k8s.io
@@ -720,8 +721,17 @@ rules:
       - batch
     resources:
       - cronjobs
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
+  - apiGroups:
+      - batch
+    resources:
       - jobs
     verbs:
+      - delete
       - get
       - list
       - watch
@@ -814,7 +824,6 @@ rules:
       - datadoghq.com
     resources:
       - datadoginstrumentations
-      - watermarkpodautoscalers
     verbs:
       - get
       - list
@@ -845,6 +854,15 @@ rules:
       - datadogpodautoscalers/status
     verbs:
       - '*'
+  - apiGroups:
+      - datadoghq.com
+    resources:
+      - watermarkpodautoscalers
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
   - apiGroups:
       - discovery.k8s.io
     resources:
@@ -947,6 +965,17 @@ rules:
     resources:
       - models
     verbs:
+      - list
+      - watch
+  - apiGroups:
+      - kueue.x-k8s.io
+    resources:
+      - clusterqueues
+      - localqueues
+      - resourceflavors
+      - workloads
+    verbs:
+      - get
       - list
       - watch
   - apiGroups:
@@ -1096,6 +1125,22 @@ rules:
       - update
       - watch
   - apiGroups:
+      - resource.k8s.io
+    resources:
+      - devicetaintrules
+      - resourceclaims
+      - resourceslices
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - scheduling.run.ai
+    resources:
+      - podgroups
+    verbs:
+      - list
+      - watch
+  - apiGroups:
       - security.openshift.io
     resourceNames:
       - restricted
@@ -1147,17 +1192,6 @@ rules:
     resources:
       - ingressroutes
     verbs:
-      - list
-      - watch
-  - apiGroups:
-      - kueue.x-k8s.io
-    resources:
-      - clusterqueues
-      - localqueues
-      - resourceflavors
-      - workloads
-    verbs:
-      - get
       - list
       - watch
   - apiGroups:
@@ -1316,6 +1350,15 @@ rules:
     resources:
       - storageclasses
       - volumeattachments
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - resource.k8s.io
+    resources:
+      - resourceclaims
+      - resourceslices
+      - devicetaintrules
     verbs:
       - list
       - watch
@@ -1707,6 +1750,8 @@ spec:
             - name: DD_IGNORE_AUTOCONF
               value: kubernetes_state
             - name: DD_CONTAINER_LIFECYCLE_ENABLED
+              value: "true"
+            - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
               value: "true"
             - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
               value: "false"
@@ -2121,6 +2166,10 @@ spec:
               value: "5009"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "60"
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: DD_OTELCOLLECTOR_ENABLED
               value: "true"
             - name: DD_OTEL_STANDALONE
@@ -2128,7 +2177,9 @@ spec:
             - name: DD_OTELCOLLECTOR_INSTALLATION_METHOD
               value: kubernetes
             - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
-              value: health_check,zpages,pprof,ddflare,datadog
+              value: health_check,zpages,pprof,ddflare,datadog,cumulativetodelta
+            - name: DD_OTELCOLLECTOR_GATEWAY_DAEMONSET
+              value: "true"
             - name: DD_LOG_LEVEL
               value: INFO
           image: registry.datadoghq.com/ddot-collector:7.78.0
@@ -2396,7 +2447,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.31.2
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 spec:
@@ -2455,7 +2506,11 @@ spec:
                   fieldPath: metadata.namespace
             - name: DD_TOOL_VERSION
               value: helm
-          image: registry.datadoghq.com/operator:1.31.2
+            - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
+              value: "true"
+            - name: DD_STATE_POLLING_ENABLED
+              value: "true"
+          image: registry.datadoghq.com/operator:1.33.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -2540,7 +2595,7 @@ spec:
                 fieldRef:
                   fieldPath: spec.nodeName
             - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
-              value: zpages,pprof,datadog
+              value: zpages,pprof,datadog,cumulativetodelta
             - name: DD_ENABLE_METADATA_COLLECTION
               value: "false"
             - name: DD_PROCESS_AGENT_ENABLED
@@ -2553,6 +2608,8 @@ spec:
               value: "0"
             - name: DD_AGENT_IPC_PORT
               value: "0"
+            - name: DD_AGENT_IPC_USE_SOCKET
+              value: "false"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "0"
             - name: DD_LOG_LEVEL

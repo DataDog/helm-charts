@@ -801,6 +801,11 @@ spec:
                                       type: string
                                   type: object
                               type: object
+                            databaseBenchmarks:
+                              properties:
+                                enabled:
+                                  type: boolean
+                              type: object
                             enabled:
                               type: boolean
                             hostBenchmarks:
@@ -1027,6 +1032,11 @@ spec:
                             privilegedMode:
                               type: boolean
                             requiredRuntimeClassName:
+                              type: string
+                            vendor:
+                              enum:
+                                - nvidia
+                                - amd
                               type: string
                           type: object
                         helmCheck:
@@ -1497,6 +1507,35 @@ spec:
                                           type: object
                                       type: object
                                   type: object
+                              type: object
+                          type: object
+                        privateActionRunner:
+                          properties:
+                            actionsAllowlist:
+                              items:
+                                type: string
+                              type: array
+                            clusterAgent:
+                              properties:
+                                actionsAllowlist:
+                                  items:
+                                    type: string
+                                  type: array
+                                enabled:
+                                  type: boolean
+                              type: object
+                            enabled:
+                              type: boolean
+                            kubernetesRemediationsEnabled:
+                              type: boolean
+                            nodeAgent:
+                              properties:
+                                actionsAllowlist:
+                                  items:
+                                    type: string
+                                  type: array
+                                enabled:
+                                  type: boolean
                               type: object
                           type: object
                         processDiscovery:

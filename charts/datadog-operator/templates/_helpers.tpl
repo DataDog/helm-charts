@@ -175,23 +175,59 @@ Check operator image tag version.
 {{- $parts := split "@" $tag -}}
 {{- index $parts "_0"}}
 {{- else -}}
-{{ "1.32.0-rc.3" }}
+{{ "1.33.0" }}
 {{- end -}}
 {{- end -}}
 
 {{/*
 Return "true" or "false" for DD_DEFAULT_DATA_PLANE_LINUX_ENABLED.
-"auto" enables the Agent Data Plane default only for sites where it is rolled out.
-Currently enabled: AP1 (ap1.datadoghq.com) and AP2 (ap2.datadoghq.com).
+"auto" was the 2.32.0 default; keep accepting it as an alias for true.
 */}}
 {{- define "default-data-plane-linux-enabled" -}}
 {{- $mode := toString .Values.defaultDataPlaneEnabled.linux -}}
 {{- if eq $mode "auto" -}}
-{{- $site := default .Values.site (include "get-endpoint-config-data-key" (list . "dd-site")) -}}
-{{- has $site (list "ap1.datadoghq.com" "ap2.datadoghq.com") -}}
+true
 {{- else if or (eq $mode "true") (eq $mode "false") -}}
 {{- $mode -}}
 {{- else -}}
-{{- fail (printf "defaultDataPlaneEnabled.linux must be \"auto\", true, or false; got %q" $mode) -}}
+{{- fail (printf "defaultDataPlaneEnabled.linux must be true or false; got %q" $mode) -}}
 {{- end -}}
+{{- end -}}
+
+{{/*
+Return the user-set statePolling.enabled value, or "" when unset. Tolerates a
+missing statePolling key (for example, `helm upgrade --reuse-values` from a chart
+release that predates it).
+*/}}
+{{- define "state-polling-enabled-value" -}}
+{{- $statePolling := .Values.statePolling | default dict -}}
+{{- $enabled := get $statePolling "enabled" -}}
+{{- if not (kindIs "invalid" $enabled) -}}
+{{- toString $enabled | lower -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" or "false" for DD_STATE_POLLING_ENABLED. Unset defaults to "true".
+*/}}
+{{- define "state-polling-enabled" -}}
+{{- $mode := include "state-polling-enabled-value" . | default "true" -}}
+{{- if or (eq $mode "true") (eq $mode "false") -}}
+{{- $mode -}}
+{{- else -}}
+{{- fail (printf "statePolling.enabled must be true or false; got %q" $mode) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" if .Values.env already sets DD_STATE_POLLING_ENABLED.
+*/}}
+{{- define "env-sets-state-polling" -}}
+{{- $found := false -}}
+{{- range .Values.env -}}
+{{- if eq .name "DD_STATE_POLLING_ENABLED" -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- $found -}}
 {{- end -}}

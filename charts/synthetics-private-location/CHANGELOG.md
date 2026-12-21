@@ -1,5 +1,40 @@
 # Datadog changelog
 
+## 1.3.2
+
+* Update private location image version to `1.77.0`.
+
+## 1.3.1
+
+* Update private location image version to `1.76.3`.
+
+## 1.3.0
+
+* Set `automountServiceAccountToken: false` on the single-container Deployment, matching the multi-container Deployment. The worker reads its config from a mounted Secret and never calls the Kubernetes API, so it does not need a ServiceAccount token. Dropping the token means a compromise of the worker container cannot use it to reach the Kubernetes API.
+
+## 1.2.2
+
+* Multi-container: `traceroute-server` listens on `127.0.0.1:3765` instead of every interface, so only containers in the pod can reach it. Its liveness and readiness probes run `wget` in the container, because an HTTP probe to the pod IP cannot reach loopback. The worker calls it on `http://127.0.0.1:3765`.
+* Multi-container: `browser-pool` no longer gets `POD_IP`, so images that bind the daemon and its per-browser proxies to the advertised address listen on `127.0.0.1` only. Older images keep listening on every interface and now advertise `127.0.0.1`, which the worker reaches in the shared pod network. Its probes run `wget` in the container. The worker calls it on `http://127.0.0.1:9444`.
+* No values change.
+
+## 1.2.1
+
+* Update private location image version to `1.76.0`.
+
+## 1.2.0
+
+* Add `allowCriticalInfraRequests` (default `false`). It sets `DATADOG_ALLOW_CRITICAL_INFRA_REQUESTS` on the worker, which blocks requests to Vault, Consul, Nomad, the Kubernetes API, kubelet, etcd and Docker Engine unless it is `true`. The variable overrides `allowCriticalInfraRequests` in the configuration file. Requires a private location image version >= 1.77.0 to take effect; older images ignore it.
+* Add `multiContainer.networkPolicy.criticalInfraIPRanges`, blocked in the multi-container NetworkPolicy when `allowCriticalInfraRequests` is `false`. It is empty by default. Add your Vault, Kubernetes API server or cloud metadata addresses to block them at the network level.
+
+## 1.1.0
+
+* `multiContainer.networkPolicy.create` now defaults to `true`. Multi-container installs must set `multiContainer.networkPolicy.dns.to`, or set `create: false` to manage egress without the chart policy. Installs that already set `create` render the same as before. Single-container installs are unchanged.
+
+## 1.0.1
+
+* Mount the worker config with mode `0440` in the single-container Deployment. The worker reads it through group 0, or `podSecurityContext.fsGroup` when set. With `supplementalGroupsPolicy: Strict`, set `podSecurityContext.fsGroup`.
+
 ## 1.0.0
 
 * Add opt-in `multiContainer.enabled` to run the worker, `deno-executor`, `browser-pool` and `traceroute-server` as separate containers in one pod. No container uses `sudo`, `NET_ADMIN` or `allowPrivilegeEscalation`. Every container sets `readOnlyRootFilesystem`, `runAsNonRoot`, drops all capabilities (`traceroute-server` keeps `NET_RAW`) and uses the `RuntimeDefault` seccomp profile. Requires a private location image version >= 1.75.0. Nothing changes when `multiContainer.enabled` is `false`.

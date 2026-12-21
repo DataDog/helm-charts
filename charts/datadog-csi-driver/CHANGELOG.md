@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0
+
+* Update the Datadog CSI Driver image from `1.4.0` to `1.6.6`.
+
+## 0.19.0
+
+* Updated csi registrar version from 2.0.1 to v2.18.0
+
 ## 0.18.0
 
 * Render APM registry authentication (`DD_APM_REGISTRY_AUTH_<n>`) on GKE Autopilot with WorkloadAllowlist.

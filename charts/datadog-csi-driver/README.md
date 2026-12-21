@@ -1,6 +1,6 @@
 # datadog-csi-driver
 
-![Version: 0.18.0](https://img.shields.io/badge/Version-0.18.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.20.0](https://img.shields.io/badge/Version-0.20.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 Datadog CSI Driver helm chart
 
@@ -25,7 +25,7 @@ Datadog CSI Driver helm chart
 | image.pullPolicy | string | `"IfNotPresent"` | CSI driver image pullPolicy |
 | image.pullSecrets | list | `[]` | CSI driver repository pullSecret (for example: specify Docker registry credentials) |
 | image.repository | string | `"gcr.io/datadoghq/csi-driver"` | Override default registry + image.name for CSI driver |
-| image.tag | string | `"1.4.0"` | CSI driver image tag to use |
+| image.tag | string | `"1.6.6"` | CSI driver image tag to use |
 | labels | object | `{}` | Configure the labels for the csi driver daemonset pods. |
 | nameOverride | string | `""` | Allows overriding the name of the chart. If set, this value replaces the default chart name. |
 | nodeAffinity | object | `{}` | Configure the nodeAffinity for the csi driver daemonset pods. |
@@ -33,7 +33,7 @@ Datadog CSI Driver helm chart
 | priorityClassName | string | `""` | Name of the priorityClass to apply to the CSI daemonset pods. |
 | registrar.image.pullPolicy | string | `"IfNotPresent"` | CSI registrar image pullPolicy |
 | registrar.image.repository | string | `"registry.k8s.io/sig-storage/csi-node-driver-registrar"` | Override default registry + image.name for the registrar |
-| registrar.image.tag | string | `"v2.0.1"` | CSI registrar image tag to use |
+| registrar.image.tag | string | `"v2.18.0"` | CSI registrar image tag to use |
 | registrar.securityContext | object | `{}` | CSI registrar securityContext |
 | securityContext | object | `{}` | Configure the security context for the csi driver daemonset pods. |
 | sockets.apmHostSocketPath | string | `"/var/run/datadog/apm.socket"` |  |

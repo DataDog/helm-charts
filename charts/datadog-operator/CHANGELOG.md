@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.34.0
+
+* Update Datadog Operator chart for 1.33.0.
+
+## 2.34.0-dev.5
+
+* Update Datadog Operator chart for 1.33.0-rc.3.
+
+## 2.34.0-dev.4
+
+* Add `secretBackend.type` and `secretBackend.config` to configure the Operator's embedded secret-generic-connector on Operator 1.32.0+, and `secretBackend.allowedNamespaces` and `secretBackend.resourceReferences.enabled` to configure secret references in resources on Operator 1.34.0+.
+
+## 2.34.0-dev.3
+
+* Add `statePolling.enabled` to set `DD_STATE_POLLING_ENABLED` on Operator 1.33.0+, which controls live-state polling for DatadogMonitor and DatadogGenericResource resources. When unset, it defaults to `true` and NOTES.txt warns (on Operator 1.30.0+, if the DatadogMonitor or DatadogGenericResource controller is enabled) that the default will change to `false` with Operator 1.34.0.
+
+## 2.34.0-dev.2
+
+* Update Datadog Operator chart for 1.33.0-rc.2.
+
+## 2.34.0-dev.1
+
+* Update Datadog Operator chart for 1.33.0-rc.1.
+
+## 2.33.0
+
+* Update Datadog Operator chart for 1.32.0.
+
+## 2.33.0-dev.4
+
+* feat(datadog-operator): enable Linux ADP default for all sites. `defaultDataPlaneEnabled.linux` now defaults to `true`, enabling Agent Data Plane by default regardless of `site` rather than only for AP1 and AP2. Set to `false` to opt out. `"auto"` is still accepted and treated as `true`.
+
+## 2.33.0-dev.3
+
+* Update Datadog Operator chart for 1.32.0-rc.4.
+
 ## 2.33.0-dev.2
 
 * Update Datadog Operator chart for 1.32.0-rc.3.

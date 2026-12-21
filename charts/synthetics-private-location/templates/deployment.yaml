@@ -40,6 +40,7 @@ spec:
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       serviceAccountName: {{ include "synthetics-private-location.serviceAccountName" . }}
+      automountServiceAccountToken: false
       hostAliases:
         {{- .Values.hostAliases | toYaml | nindent 8 }}
       containers:
@@ -87,15 +88,15 @@ spec:
           envFrom:
       {{- toYaml .Values.envFrom | nindent 12 }}
       {{- end }}
-      {{- if or (.Values.env) (.Values.enableStatusProbes) }}
           env:
+            - name: DATADOG_ALLOW_CRITICAL_INFRA_REQUESTS
+              value: {{ .Values.allowCriticalInfraRequests | quote }}
       {{- if .Values.enableStatusProbes }}
             - name: DATADOG_WORKER_ENABLE_STATUS_PROBES
               value: {{ .Values.enableStatusProbes | quote }}
       {{- end }}
       {{- if .Values.env }}
       {{- toYaml .Values.env | nindent 12 }}
-      {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -111,10 +112,12 @@ spec:
       {{- end }}
       volumes:
       {{- if or (ne .Values.configFile "{}") (.Values.configConfigMap) (.Values.configSecret) }}
+      # The worker reads the config through group 0, or fsGroup when set.
       - name: worker-config
         {{- if .Values.configConfigMap }}
         configMap:
           name: {{ tpl .Values.configConfigMap . | quote }}
+          defaultMode: 0440
         {{- else }}
         secret:
         {{- if .Values.configSecret }}
@@ -122,6 +125,7 @@ spec:
         {{- else }}
           secretName: {{ include "synthetics-private-location.fullname" . }}-config
         {{- end }}
+          defaultMode: 0440
         {{- end }}
       {{- end }}
       - name: run

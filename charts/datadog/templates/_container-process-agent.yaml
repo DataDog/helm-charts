@@ -84,6 +84,9 @@
     {{- include "additional-env-entries" .Values.agents.containers.processAgent.env | indent 4 }}
     {{- include "additional-env-dict-entries" .Values.agents.containers.processAgent.envDict | indent 4 }}
   volumeMounts:
+    {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+    {{- include "datadog.workloadIdentity.volumeMount" . | nindent 4 }}
+    {{- end }}
     - name: config
       mountPath: {{ template "datadog.confPath" . }}
       readOnly: true
@@ -121,7 +124,7 @@
       readOnly: true
     {{- if and (eq (include "should-add-host-path-for-etc-passwd" .) "true") (or .Values.datadog.processAgent.processCollection .Values.datadog.processAgent.processDiscovery .Values.datadog.processAgent.containerCollection) }}
     - name: passwd
-      mountPath: /etc/passwd
+      mountPath: {{ include "process-passwd-mount-path" . }}
       readOnly: true
     {{- end }}
     - name: procdir

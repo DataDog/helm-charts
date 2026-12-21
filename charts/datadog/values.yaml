@@ -71,6 +71,25 @@ datadog:
   ## If set, this parameter takes precedence over "apiKey".
   apiKeyExistingSecret:  # <DATADOG_API_KEY_SECRET>
 
+  ## Workload Identity Federation: Agents exchange a Kubernetes service account token for intake keys, keeping the API key as a fallback.
+  ## Requires an API key, Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+, Linux nodes (not GKE Autopilot or GDC), and the cluster's service account issuer registered with Datadog.
+  workloadIdentity:
+    # datadog.workloadIdentity.enabled -- Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token. Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`, which the Agents use until their first token exchange succeeds.
+    enabled: false
+
+    # datadog.workloadIdentity.orgUUID -- UUID of the Datadog organization to authenticate to. The token audience is `datadog/<orgUUID>`.
+    orgUUID:  # <DATADOG_ORG_UUID>
+
+    # datadog.workloadIdentity.provider -- Identity provider the Agents authenticate with. Only `oidc` (the pod's Kubernetes service account token) is supported.
+    provider: oidc
+
+    # datadog.workloadIdentity.refreshIntervalMins -- (int) How often, in minutes, the Agent exchanges its identity for a new intake key (minimum 1). When unset, the Agent's default applies (60).
+    refreshIntervalMins:  # 60
+
+    oidc:
+      # datadog.workloadIdentity.oidc.expirationSeconds -- Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime, and the Agent reads it from disk on every exchange.
+      expirationSeconds: 3600
+
   # datadog.appKey -- Datadog APP key required to use metricsProvider
 
   ## If you are using clusterAgent.metricsProvider.enabled = true, you must set
@@ -581,6 +600,8 @@ datadog:
     maxEventsPerRun:
     # datadog.kubernetesEvents.kubernetesEventResyncPeriodS -- Specify the frequency in seconds at which the Agent should list all events to re-sync following the informer pattern
     kubernetesEventResyncPeriodS:
+    # datadog.kubernetesEvents.eventCollectionMode -- Specify how the Cluster Agent collects Kubernetes events. Can be "poll" (re-opens a watch on every check run) or "watch" (streams events through a persistent watch). Leave empty to use the Cluster Agent default ("poll"). (Requires Cluster Agent 7.81.1+).
+    eventCollectionMode:
 
   clusterTagger:
     # datadog.clusterTagger.collectKubernetesTags -- Enables Kubernetes resources tags collection.
@@ -908,14 +929,13 @@ datadog:
       # datadog.otlp.logs.enabled -- Enable logs support in the OTLP ingest endpoint
       enabled: false
 
-  ## Host Profiler related configuration for the host-profiler in Agent Daemonset. Note this is experimental and subject to change
+  ## Host Profiler related configuration for the host-profiler in Agent Daemonset.
+  ## The host-profiler container uses the `<registry>/ddot-ebpf` image, with the tag taken from `agents.image.tag` (requires 7.86.0+).
   hostProfiler:
-    # datadog.hostProfiler.enabled -- Enable the Host Profiler. This feature is experimental and subject to change.
+    # datadog.hostProfiler.enabled -- Enable the Host Profiler. Requires Agent 7.86.0+ and is not supported with `useFIPSAgent`.
     enabled: false
-    # datadog.hostProfiler.runAsNonRoot -- Run the Host Profiler as the dd-agent user (UID/GID 100).
-    runAsNonRoot: false
-    # datadog.hostProfiler.image -- Image the Host Profiler. This parameter is experimental and will be removed once official image is available.
-    image: ""
+    # datadog.hostProfiler.runAsRoot -- Run the Host Profiler container as root. When false, it runs as the dd-agent user (UID/GID 100).
+    runAsRoot: true
     # datadog.hostProfiler.imagePullPolicy -- Pull policy for the Host Profiler image. Defaults to agents.image.pullPolicy when unset.
     imagePullPolicy: ""
     # datadog.hostProfiler.seccomp -- Seccomp profile configuration for the Host Profiler
@@ -969,7 +989,7 @@ datadog:
 
     ## Provide OTel Collector RBAC configuration
     rbac:
-      # datadog.otelCollector.rbac.create -- If true, check OTel Collector config for k8sattributes processor
+      # datadog.otelCollector.rbac.create -- If true, check OTel Collector config for k8s_attributes processor (or its deprecated name k8sattributes)
       # and create required ClusterRole to access Kubernetes API
       create: true
       # datadog.otelCollector.rbac.rules -- A set of additional RBAC rules to apply to OTel Collector's ClusterRole
@@ -981,7 +1001,7 @@ datadog:
     ## Provide OTel Collector logs configuration
     logs:
       # datadog.otelCollector.logs.enabled -- Enable logs support in the OTel Collector.
-      # If true, checks OTel Collector config for filelog receiver and mounts additional volumes to collect containers
+      # If true, checks OTel Collector config for file_log receiver (or its deprecated name filelog) and mounts additional volumes to collect containers
       # and pods logs.
       enabled: false
 
@@ -1066,7 +1086,8 @@ datadog:
   processAgent:
     # datadog.processAgent.enabled -- Set this to true to enable live process monitoring agent
     # DEPRECATED. Set `datadog.processAgent.processCollection` or `datadog.processAgent.containerCollection` instead.
-    ## Note: /etc/passwd is automatically mounted when `processCollection`, `processDiscovery`, or `containerCollection` is enabled.
+    ## Note: the host's /etc/passwd file is automatically mounted when `processCollection`, `processDiscovery`, or `containerCollection` is enabled.
+    ## Agent 7.86.0+ mounts it at /host/etc/passwd instead (except for `agents.image.doNotCheckTag` and GKE Autopilot for now while the allowlist change is pending; with a digest, the tag still decides the version); see "Process passwd mounts" in the README.
     ## ref: https://docs.datadoghq.com/graphing/infrastructure/process/#kubernetes-daemonset
     enabled: true
 
@@ -1094,7 +1115,7 @@ datadog:
   # datadog.disableDefaultOsReleasePaths -- Set this to true to disable mounting datadog.osReleasePath in all containers
   disableDefaultOsReleasePaths: false
 
-  # datadog.disablePasswdMount -- Set this to true to disable mounting /etc/passwd in all containers
+  # datadog.disablePasswdMount -- Set this to true to disable mounting the host's /etc/passwd file in all containers
   disablePasswdMount: false
 
   # datadog.osReleasePath -- Specify the path to your os-release file
@@ -1270,6 +1291,12 @@ datadog:
     # With datadog.gpuMonitoring.enabled, it also maps KAI fractional GPUs to the containers using them.
     enabled: false
 
+    events:
+      # datadog.kaiScheduler.events.enabled -- Send the KAI PodGroup events from the Cluster Agent leader instead of the node Agent kai_scheduler check (Requires Cluster Agent 7.87.0+, datadog.kaiScheduler.enabled and datadog.leaderElection)
+      # The chart does not configure the kai_scheduler check, so set `collect_podgroup_events: false` on your own
+      # kai_scheduler instances, or each event is sent twice. Ignored, with a notice, if a requirement is not met.
+      enabled: false
+
   kueue:
     # datadog.kueue.enabled -- Enable Kueue metadata collection in the Cluster Agent and the Kueue check (Requires Agent and Cluster Agent 7.82.0+. Kueue with more than one replica requires Agent 7.86.0+)
     # The Kueue check runs as an endpoints check against each Kueue controller pod, so it requires
@@ -1278,6 +1305,12 @@ datadog:
 
     # datadog.kueue.collectWorkloadEvents -- Collect Kueue Workload lifecycle events. Grants the node Agent read access to Kueue Workloads
     collectWorkloadEvents: true
+
+    events:
+      # datadog.kueue.events.enabled -- Send the Kueue Workload events from the Cluster Agent leader instead of the Kueue check (Requires Cluster Agent 7.87.0+, datadog.kueue.enabled and datadog.leaderElection)
+      # It sets `collect_workload_events: false` on the Kueue check so events are not sent twice.
+      # Ignored, with a notice, if a requirement is not met: the Kueue check then keeps sending the events.
+      enabled: false
 
     metricsService:
       # datadog.kueue.metricsService.name -- Name of the Service exposing the Kueue controller metrics
@@ -1379,8 +1412,28 @@ datadog:
     # opt back in; expect it to be removed in a future release.
     enableEbpfProbes: false
 
-    # datadog.gpuMonitoring.runtimeClassName -- Runtime class name for the agent pods to get access to NVIDIA resources. Can be left empty to use the default runtime class.
+    # datadog.gpuMonitoring.runtimeClassName -- Runtime class name for the agent pods to get access to GPU resources. Set to `""` to use the default runtime class.
+    # With `vendor: amd`, `nvidia` is treated as no RuntimeClass.
     runtimeClassName: "nvidia"
+
+    # datadog.gpuMonitoring.vendor -- GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC.
+    vendor: "nvidia"
+
+    driverEvents:
+      # datadog.gpuMonitoring.driverEvents.enabled -- Collect GPU driver events (such as NVIDIA XID errors and NVLink faults) from the kernel log (Requires Agent 7.85.0+, datadog.gpuMonitoring.enabled and datadog.gpuMonitoring.privilegedMode).
+      # Adds the `SYSLOG` capability to the system-probe container and mounts the host's `/dev/kmsg` read-only into it.
+      # Ignored on GKE Autopilot and GDC.
+      enabled: false
+
+    tracing:
+      # datadog.gpuMonitoring.tracing.enabled -- Inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` (Requires Cluster Agent 7.85.0+, datadog.gpuMonitoring.enabled and clusterAgent.admissionController.enabled)
+      enabled: false
+
+      # datadog.gpuMonitoring.tracing.ddTraceVersions -- Tracer versions to inject, by language. Replaces the Agent default (`c: "0"`), so keep `c` when adding a language
+      # @default -- `{}` (Agent default: `{c: "0"}`)
+      ddTraceVersions: {}
+      #   c: "0"
+      #   python: "3"
 
   # Software Bill of Materials configuration
   sbom:
@@ -1388,15 +1441,21 @@ datadog:
       # datadog.sbom.containerImage.enabled -- Enable SBOM collection for container images
       enabled: false
 
-      # datadog.sbom.containerImage.uncompressedLayersSupport -- Use container runtime snapshotter
-      # This should be set to true when using EKS, GKE or if containerd is configured to
-      # discard uncompressed layers.
-      # This feature will cause the SYS_ADMIN capability to be added to the Agent container.
-      # Setting this to false could cause a high error rate when generating SBOMs due to missing uncompressed layer.
+      # datadog.sbom.containerImage.uncompressedLayersSupport -- Mount the container runtime storage in the Agent container and grant it the SYS_ADMIN capability.
+      # Agents before 7.87.0, and images with agents.image.doNotCheckTag, then scan containerd
+      # images through a mount, which also runs the Agent container unconfined when
+      # agents.podSecurity.apparmor.enabled is set. They need it where the runtime discards
+      # compressed layers, as on EKS and GKE. Agents 7.87.0 and later scan the storage in place,
+      # and from Agent 7.88.0 they use SYS_ADMIN to find the directories that a later image layer
+      # replaced in containerd images. With this and overlayFSDirectScan both false, the Agent
+      # exports each image, which fails where the runtime discards compressed layers.
       # See https://docs.datadoghq.com/security/cloud_security_management/troubleshooting/vulnerabilities/#uncompressed-container-image-layers
       uncompressedLayersSupport: true
 
-      # datadog.sbom.containerImage.overlayFSDirectScan -- Use experimental overlayFS direct scan
+      # datadog.sbom.containerImage.overlayFSDirectScan -- Scan container images in place from the container runtime storage, without the SYS_ADMIN capability that uncompressedLayersSupport grants.
+      # This mounts the storage. Agents 7.87.0 and later scan in place by default, so for them this
+      # only removes SYS_ADMIN. Agent 7.88.0 and later use SYS_ADMIN to leave the packages of
+      # directories that a later image layer replaced out of containerd image SBOMs.
       overlayFSDirectScan: false
 
       # datadog.sbom.containerImage.containerExclude -- Exclude containers from SBOM generation, as a space-separated list
@@ -1410,17 +1469,15 @@ datadog:
       ## ref: https://docs.datadoghq.com/agent/guide/autodiscovery-management/?tab=containerizedagent#include-containers
       containerInclude:
 
-      # datadog.sbom.containerImage.analyzers -- List of analyzers to use for container image SBOM generation
-      analyzers:
-        - "os"
+      # datadog.sbom.containerImage.analyzers -- List of analyzers to use for container image SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
+      analyzers: []
 
     host:
-      # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems
+      # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems. Mounts the host root at `/host/root` in the Agent container and sets `HOST_ROOT` to it, so the Agent container can read every host file. The mount is read-only at its top, and recursively with Kubernetes 1.34, `datadog.hostVolumeMountPropagation` set to `None`, containerd 2.0 or CRI-O 1.30, and Linux 5.12
       enabled: false
 
-      # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation
-      analyzers:
-        - "os"
+      # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
+      analyzers: []
 
     enrichment:
       usage:
@@ -1623,6 +1680,8 @@ datadog:
   containerLifecycle:
     # datadog.containerLifecycle.enabled -- Enable container lifecycle events collection
     enabled: true
+    # datadog.containerLifecycle.extendedSet -- Enable the extended set of container lifecycle events. Requires Agent 7.85.0+
+    extendedSet: true
 
   csi:
     # datadog.csi.enabled -- Enable datadog csi driver
@@ -1638,16 +1697,16 @@ datadog:
     enabled: true
 
   dataPlane:
-    # datadog.dataPlane.enabled -- Whether or not the data plane is enabled
-    #
-    # Requires version 7.74 or later of the Datadog Agent.
-    #
-    # The data plane feature is currently in preview. Please reach out to your Datadog representative for more information.
-    enabled: false
+    # datadog.dataPlane.enabled -- (bool) Enable Agent Data Plane. If omitted, the chart enables it by default on Linux when the node Agent version resolved by the chart is 7.84.0 or later, except when `agents.image.doNotCheckTag` or `agents.image.digest` is set, `datadog.dataPlane.dogstatsd.enabled` is false, DogStatsD is disabled in the core Agent with `DD_USE_DOGSTATSD` (in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict`) or `use_dogstatsd` (in `agents.customAgentConfig` with `agents.useConfigMap`), `DD_DATA_PLANE_ENABLED` or `DD_DATA_PLANE_DOGSTATSD_ENABLED` is false in `agents.containers.agent.env` or `agents.containers.agent.envDict`, on GKE GDC, on GKE Autopilot clusters without WorkloadAllowlist support, or on GKE Autopilot with `agents.useConfigMap` (the WorkloadAllowlist doesn't allow the `datadog-yaml` mount in the `agent-data-plane` container). Set to `false` to opt out. An explicit `true` requires Agent 7.74 or later.
+    enabled:  # true on Linux with Agent 7.84+
 
     dogstatsd:
       # datadog.dataPlane.dogstatsd.enabled -- Whether or not DogStatsD is enabled in the data plane
       enabled: true
+
+    telemetry:
+      # datadog.dataPlane.telemetry.enabled -- Collect Agent Data Plane internal telemetry with an `openmetrics` autodiscovery check on the `agent-data-plane` container. The metrics are sent with the `datadog.agent` namespace.
+      enabled: false
 
   ## Datadog Operator
   ## * Enable the Datadog Operator chart dependency.
@@ -1699,7 +1758,7 @@ clusterAgent:
     name: cluster-agent
 
     # clusterAgent.image.tag -- Cluster Agent image tag to use
-    tag: 7.84.6
+    tag: 7.86.3
 
     # clusterAgent.image.digest -- Cluster Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -2091,10 +2150,9 @@ clusterAgent:
     # clusterAgent.privateActionRunner.apiKeyOnlyEnrollment -- Enroll using only the API key, without requiring an app key
     apiKeyOnlyEnrollment: false
 
-    # clusterAgent.privateActionRunner.k8sRemediationEnabled -- Enable k8s remediation RBAC for the Private Action Runner
-    ## When enabled, a ClusterRole and ClusterRoleBinding are created granting the Cluster Agent
-    ## permissions to read/patch workloads (Deployments, DaemonSets, StatefulSets, ReplicaSets, Pods)
-    ## and manage ConfigMaps and Events cluster-wide.
+    # clusterAgent.privateActionRunner.k8sRemediationEnabled -- Enable the built-in Kubernetes remediation actions and their cluster-wide RBAC on the Cluster Agent Private Action Runner.
+    # Requires the Cluster Agent Private Action Runner to be enabled and an Agent supporting private_action_runner.kubernetes_remediations_enabled.
+    # Kubernetes Actions is configured separately with datadog.kubernetesActions.enabled.
     k8sRemediationEnabled: false
 
   # clusterAgent.livenessProbe -- Override default Cluster Agent liveness probe settings
@@ -2280,7 +2338,7 @@ fips:
     name: fips-proxy
 
     # fips.image.tag -- Define the FIPS sidecar container version to use.
-    tag: 1.1.33
+    tag: 1.1.36
 
     # fips.image.pullPolicy -- Datadog the FIPS sidecar image pull policy
     pullPolicy: IfNotPresent
@@ -2324,7 +2382,7 @@ agents:
 
     # agents.image.tag -- Define the Agent version to use
     # Set a pinned version here. Do not append build variants: put `full` or `jmx` in `agents.image.tagSuffix`, and enable FIPS with `useFIPSAgent`. To stay on the latest stable Agent, leave this unset and upgrade the chart periodically.
-    tag: 7.84.6
+    tag: 7.86.3
 
     # agents.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -2623,6 +2681,33 @@ agents:
       #     mountPath: <CONTAINER_PATH>
       #     readOnly: true
 
+      # agents.containers.otelAgent.healthPort -- Port number to use for the otel-agent health check endpoint (OTel health_check extension)
+      healthPort: 13133
+
+      # agents.containers.otelAgent.livenessProbe -- otel-agent liveness probe settings.
+      # Set enabled to true to activate. The OTel config must define the health_check extension
+      # listening on 0.0.0.0:<healthPort> (default 13133) and enable it in service.extensions.
+      # The extension auto-added by the converter binds to localhost and is not reachable by the kubelet.
+      livenessProbe:
+        enabled: false
+        initialDelaySeconds: 15
+        periodSeconds: 15
+        timeoutSeconds: 5
+        successThreshold: 1
+        failureThreshold: 6
+
+      # agents.containers.otelAgent.readinessProbe -- otel-agent readiness probe settings.
+      # Set enabled to true to activate. The OTel config must define the health_check extension
+      # listening on 0.0.0.0:<healthPort> (default 13133) and enable it in service.extensions.
+      # The extension auto-added by the converter binds to localhost and is not reachable by the kubelet.
+      readinessProbe:
+        enabled: false
+        initialDelaySeconds: 15
+        periodSeconds: 15
+        timeoutSeconds: 5
+        successThreshold: 1
+        failureThreshold: 6
+
     hostProfiler:
       # agents.containers.hostProfiler.env -- Additional environment variables for the host-profiler container
       env: []
@@ -2829,7 +2914,8 @@ agents:
       privilegedApiPort: 5101
 
       # agents.containers.agentDataPlane.telemetryApiPort -- Port for telemetry API server, used for exposing internal
-      # telemetry to be scraped by the Agent
+      # telemetry to be scraped by the Agent. Only used when `datadog.dataPlane.telemetry.enabled` is true with Agent versions
+      # before 7.81.0; later versions serve telemetry on `agents.containers.agentDataPlane.unprivilegedApiPort`.
       telemetryApiPort: 5102
 
       # agents.containers.agentDataPlane.livenessProbe -- Override default agent-data-plane liveness probe settings
@@ -3025,7 +3111,7 @@ clusterChecksRunner:
     name: agent
 
     # clusterChecksRunner.image.tag -- Define the Agent version to use
-    tag: 7.84.6
+    tag: 7.86.3
 
     # clusterChecksRunner.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -3276,7 +3362,7 @@ clusterChecksRunner:
 operator:
   image:
     # operator.image.tag -- Define the Datadog Operator version to use
-    tag: 1.31.2
+    tag: 1.33.0
 
   datadogAgent:
     # operator.datadogAgent.enabled -- Enables Datadog Agent controller
@@ -3687,7 +3773,7 @@ otelAgentGateway:
 
   ## Provide OTel Collector RBAC configuration in Gateway
   rbac:
-    # otelAgentGateway.rbac.create -- If true, check OTel Collector config for k8sattributes processor
+    # otelAgentGateway.rbac.create -- If true, check OTel Collector config for k8s_attributes processor (or its deprecated name k8sattributes)
     # and create required ClusterRole to access Kubernetes API (applies to both `Deployment` and `StatefulSet`)
     create: true
 
@@ -3700,7 +3786,7 @@ otelAgentGateway:
   ## Provide OTel Collector logs configuration
   logs:
     # otelAgentGateway.logs.enabled -- Enable logs support in the OTel Collector.
-    # If true, checks OTel Collector config for filelog receiver and mounts additional volumes to collect containers
+    # If true, checks OTel Collector config for file_log receiver (or its deprecated name filelog) and mounts additional volumes to collect containers
     # and pods logs. (applies to both `Deployment` and `StatefulSet`)
     enabled: false
 

@@ -67,10 +67,29 @@
   env:
     {{- include "containers-common-env" . | nindent 4 }}
     {{- include "containers-cluster-agent-env" . | nindent 4 }}
+    {{- if eq (include "should-use-agent-ipc-socket" .) "true" }}
+    - name: DD_AGENT_IPC_USE_SOCKET
+      value: "true"
+    {{- else }}
     - name: DD_AGENT_IPC_PORT
       value: "5009"
+    {{- end }}
     - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
       value: "60"
+    {{- $userEnvNames := list }}
+    {{- range (concat (.Values.datadog.env | default list) (.Values.agents.containers.otelAgent.env | default list)) }}
+    {{- $userEnvNames = append $userEnvNames .name }}
+    {{- end }}
+    {{- $userEnvNames = concat $userEnvNames (keys (.Values.datadog.envDict | default dict)) (keys (.Values.agents.containers.otelAgent.envDict | default dict)) }}
+    {{- /* Not on GKE Autopilot and GDC: the WorkloadAllowlist doesn't permit K8S_NODE_NAME on otel-agent yet. */}}
+    {{- if and (not (has "K8S_NODE_NAME" $userEnvNames)) (not (or .Values.providers.gke.autopilot .Values.providers.gke.gdc)) }}
+    # The node name, for the OpenTelemetry Collector components that only watch the objects of their node, such as the
+    # k8s_attributes processor (filter.node_from_env_var: K8S_NODE_NAME), as the OpenTelemetry Helm charts provide it.
+    - name: K8S_NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+    {{- end }}
     {{- if .Values.datadog.otelCollector.enabled }}
     - name: DD_OTELCOLLECTOR_ENABLED
       value: "true"
@@ -83,7 +102,10 @@
     - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
       # Exclude infra attribute or prometheus in Daemonset in Gateway setup.
       # Users must explicitly add infra attribute and prometheus if they need in Gateway, to avoid potential duplications
-      value: "health_check,zpages,pprof,ddflare,datadog"
+      value: "health_check,zpages,pprof,ddflare,datadog,cumulativetodelta"
+    # Daemonset in Gateway setup: the converter adds cumulativetodelta to metrics pipelines exporting to the Gateway.
+    - name: DD_OTELCOLLECTOR_GATEWAY_DAEMONSET
+      value: "true"
     {{- end }}
     {{- include "fips-envvar" . | nindent 4 }}
     - name: DD_LOG_LEVEL
@@ -154,5 +176,13 @@
 {{- end }}
 {{- if .Values.agents.containers.otelAgent.volumeMounts }}
 {{ toYaml .Values.agents.containers.otelAgent.volumeMounts | indent 4 }}
+{{- end }}
+{{- if .Values.agents.containers.otelAgent.livenessProbe.enabled }}
+  livenessProbe:
+{{ include "probe.http" (dict "path" "/" "port" .Values.agents.containers.otelAgent.healthPort "settings" (omit .Values.agents.containers.otelAgent.livenessProbe "enabled")) | indent 4 }}
+{{- end }}
+{{- if .Values.agents.containers.otelAgent.readinessProbe.enabled }}
+  readinessProbe:
+{{ include "probe.http" (dict "path" "/" "port" .Values.agents.containers.otelAgent.healthPort "settings" (omit .Values.agents.containers.otelAgent.readinessProbe "enabled")) | indent 4 }}
 {{- end }}
 {{- end -}}

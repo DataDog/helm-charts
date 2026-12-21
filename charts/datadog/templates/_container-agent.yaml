@@ -15,7 +15,7 @@
   {{- else }}
   command: ["agent", "run"]
   {{- end }}
-{{ include "generate-security-context" (dict "securityContext" .Values.agents.containers.agent.securityContext "targetSystem" .Values.targetSystem "seccomp" "" "kubeversion" .Capabilities.KubeVersion.Version "sysAdmin" (and (eq (include "should-enable-sbom-container-image-collection" .) "true") (and .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan))) "apparmor" (and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-enable-sbom-container-image-collection" .) "true") .Values.datadog.sbom.containerImage.uncompressedLayersSupport "unconfined") "mknod" .Values.datadog.gpuMonitoring.enabled) | indent 2 }}
+{{ include "generate-security-context" (dict "securityContext" .Values.agents.containers.agent.securityContext "targetSystem" .Values.targetSystem "seccomp" "" "kubeversion" .Capabilities.KubeVersion.Version "sysAdmin" (and (eq (include "should-enable-sbom-container-image-collection" .) "true") (and .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan))) "apparmor" (and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-set-sbom-container-image-use-mount" .) "true") "unconfined") "mknod" (and .Values.datadog.gpuMonitoring.enabled (eq (include "gpu-monitoring-vendor" .) "nvidia"))) | indent 2 }}
   resources:
 {{- if and (empty .Values.agents.containers.agent.resources) .Values.providers.gke.autopilot -}}
 {{ include "default-agent-container-resources" . | indent 4 }}
@@ -90,8 +90,13 @@
       value: "true"
     {{- end }}
     {{- if or (eq (include "should-enable-otel-agent" .) "true") (eq (include "should-enable-host-profiler" .) "true") (eq (include "should-enable-config-sync-for-direct-send" .) "true") }}
+    {{- if eq (include "should-use-agent-ipc-socket" .) "true" }}
+    - name: DD_AGENT_IPC_USE_SOCKET
+      value: "true"
+    {{- else }}
     - name: DD_AGENT_IPC_PORT
       value: "5009"
+    {{- end }}
     - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
       value: "60"
     {{- end }}
@@ -216,6 +221,8 @@
     {{- end }}
     - name: DD_CONTAINER_LIFECYCLE_ENABLED
       value: {{ .Values.datadog.containerLifecycle.enabled | quote | default "true" }}
+    - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
+      value: {{ .Values.datadog.containerLifecycle.extendedSet | quote | default "true" }}
     - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
       value: {{ (include "should-enable-k8s-resource-monitoring" .) | quote }}
     - name: DD_EXPVAR_PORT
@@ -256,21 +263,19 @@
       value: {{ join " " .Values.datadog.sbom.containerImage.analyzers | quote }}
     {{- end }}
     {{- if (eq (include "should-enable-sbom-container-image-collection" .) "true") }}
-    {{- if .Values.datadog.sbom.containerImage.uncompressedLayersSupport }}
     {{- if .Values.datadog.sbom.containerImage.overlayFSDirectScan }}
     - name: DD_SBOM_CONTAINER_IMAGE_OVERLAYFS_DIRECT_SCAN
       value: "true"
-    {{- else }}
+    {{- else if eq (include "should-set-sbom-container-image-use-mount" .) "true" }}
     - name: DD_SBOM_CONTAINER_IMAGE_USE_MOUNT
       value: "true"
-    {{- end }}
     {{- end }}
     {{- end }}
     {{- if eq (include "should-enable-sbom-host-fs-collection" .) "true" }}
     - name: DD_SBOM_HOST_ENABLED
       value: "true"
     - name: HOST_ROOT
-      value: /host
+      value: /host/root
     {{- if .Values.datadog.sbom.host.analyzers }}
     - name: DD_SBOM_HOST_ANALYZERS
       value: {{ join " " .Values.datadog.sbom.host.analyzers | quote }}
@@ -302,13 +307,32 @@
       value: {{ printf "%s/kubelet.sock" .Values.datadog.kubelet.podResourcesSocketDir | quote }}
     {{- end }}
     {{- if .Values.datadog.gpuMonitoring.enabled }}
+    {{- if eq (include "gpu-monitoring-vendor" .) "nvidia" }}
     # depending on the NVIDIA container toolkit configuration, we might need to request visible devices via this env var or via the /var/run/nvidia-container-devices/all volume mount
     - name: NVIDIA_VISIBLE_DEVICES
       value: all
     - name: DD_ENABLE_NVML_DETECTION
       value: "true"
+    {{- if and .Values.providers.gke.cos (eq (include "should-enable-sbom-host-fs-collection" .) "true") (ne (include "agent-container-sets-env" (dict "root" . "name" "DD_GPU_NVML_LIB_PATH")) "true") }}
+    {{- /* on GKE COS the NVIDIA library sits at the gke-nvidia-driver-lib64 mount, outside HOST_ROOT */}}
+    - name: DD_GPU_NVML_LIB_PATH
+      value: /host/run/nvidia/driver/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1
+    {{- end }}
+    {{- end }}
     - name: DD_GPU_ENABLED
       value: "true"
+    {{- if and (eq (include "gpu-monitoring-vendor" .) "amd") (eq (include "gpu-monitoring-vendor-check-enabled" .) "true") }}
+    {{- /* a value the user sets through env or envDict wins */}}
+    {{- if ne (include "agent-container-sets-env" (dict "root" . "name" "DD_GPU_AMD_ENABLED")) "true" }}
+    - name: DD_GPU_AMD_ENABLED
+      value: "true"
+    {{- end }}
+    {{- if ne (include "agent-container-sets-env" (dict "root" . "name" "AMD_VISIBLE_DEVICES")) "true" }}
+    # the AMD container runtime grants access to /dev/kfd and /dev/dri based on this env var
+    - name: AMD_VISIBLE_DEVICES
+      value: all
+    {{- end }}
+    {{- end }}
     {{- if .Values.datadog.kaiScheduler.enabled }}
     - name: DD_GPU_KAI_SCHEDULER_ENABLED
       value: "true"
@@ -319,6 +343,10 @@
     # warnings and empty process metrics.
     - name: DD_GPU_MONITORING_ENABLE_EBPF_PROBES
       value: {{ .Values.datadog.gpuMonitoring.enableEbpfProbes | quote }}
+    {{- end }}
+    {{- if eq (include "should-enable-gpu-driver-events" .) "true" }}
+    - name: DD_GPU_MONITORING_DRIVER_EVENTS_ENABLED
+      value: "true"
     {{- end }}
     {{- end }}
     {{- if eq  (include "should-enable-process-agent" .) "true" }}
@@ -345,6 +373,23 @@
     - name: DD_NETWORK_PATH_COLLECTOR_FILTERS
       value: {{ .Values.datadog.networkPath.collector.filters | toJson | quote }}
     {{- end }}
+    {{- if and (eq .Values.targetSystem "linux") (ne (include "resolved-discovery-enabled" .) "true") }}
+    {{- /* The Agent defaults discovery.enabled to true on Linux, and system-probe.yaml is only mounted when system-probe is deployed */}}
+    {{- $discoveryEnvName := "DD_DISCOVERY_ENABLED" }}
+    {{- $discoveryOverridden := false }}
+    {{- range (concat .Values.datadog.env .Values.agents.containers.agent.env) }}
+    {{- if eq .name $discoveryEnvName }}
+    {{- $discoveryOverridden = true }}
+    {{- end }}
+    {{- end }}
+    {{- if or (hasKey .Values.datadog.envDict $discoveryEnvName) (hasKey .Values.agents.containers.agent.envDict $discoveryEnvName) }}
+    {{- $discoveryOverridden = true }}
+    {{- end }}
+    {{- if not $discoveryOverridden }}
+    - name: DD_DISCOVERY_ENABLED
+      value: "false"
+    {{- end }}
+    {{- end }}
     {{- include "additional-env-entries" .Values.agents.containers.agent.env | indent 4 }}
     {{- include "additional-env-dict-entries" .Values.agents.containers.agent.envDict | indent 4 }}
     {{- if .Values.datadog.orchestratorExplorer.kubelet_configuration_check.enabled }}
@@ -352,6 +397,9 @@
       value: "true"
     {{- end }}
   volumeMounts:
+    {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+    {{- include "datadog.workloadIdentity.volumeMount" . | nindent 4 }}
+    {{- end }}
     - name: logdatadog
       mountPath: {{ template "datadog.logDirectoryPath" . }}
       readOnly: false # Need RW to write logs
@@ -389,14 +437,16 @@
     - name: pod-resources-socket
       mountPath: {{ .Values.datadog.kubelet.podResourcesSocketDir }}
       readOnly: false
+    {{- if eq (include "gpu-monitoring-vendor" .) "nvidia" }}
     - name: gpu-devices
       mountPath: /var/run/nvidia-container-devices/all
+    {{- end }}
     - name: host-var-run-cdi
       mountPath: /host/var/run/cdi
       readOnly: true
-    {{- if .Values.providers.gke.cos }}
+    {{- if and .Values.providers.gke.cos (eq (include "gpu-monitoring-vendor" .) "nvidia") }}
     - name: gke-nvidia-driver-lib64
-      mountPath: /host/run/nvidia/driver/usr/lib/x86_64-linux-gnu # the agent automatically looks for the nvidia driver in this path, and it's also not likely to conflict with other libraries
+      mountPath: /host/run/nvidia/driver/usr/lib/x86_64-linux-gnu # the agent looks for the nvidia driver here under its default HOST_ROOT, /host, a path clear of other libraries
       readOnly: true
     {{- end }}
     {{- end }}
@@ -423,7 +473,7 @@
       readOnly: true
     {{- if and (eq (include "should-add-host-path-for-etc-passwd" .) "true") (and (eq (include "process-checks-enabled" .) "true") (eq (include "should-run-process-checks-on-core-agent" .) "true")) }}
     - name: passwd
-      mountPath: /etc/passwd
+      mountPath: {{ include "process-passwd-mount-path" . }}
       readOnly: true
     {{- end }}
     {{- end }}
@@ -454,7 +504,7 @@
     - name: datadogrun
       mountPath: /opt/datadog-agent/run
     {{- end }}
-    {{- if and (eq (include "should-enable-sbom-container-image-collection" .) "true") (or .Values.datadog.sbom.containerImage.uncompressedLayersSupport .Values.datadog.sbom.containerImage.overlayFSDirectScan)}}
+    {{- if eq (include "should-mount-sbom-container-image-storage" .) "true" }}
     - name: host-containerd-dir
       mountPath: /host/var/lib/containerd
       readOnly: true
@@ -466,15 +516,16 @@
       readOnly: true
     {{- end }}
     {{- if eq (include "should-enable-sbom-host-fs-collection" .) "true" }}
-    - name: host-apk-dir
-      mountPath: /host/var/lib/apk
+    {{- if eq (include "should-mount-host-root-for-sbom-host" .) "true" }}
+    - name: hostroot
+      mountPath: /host/root
+      mountPropagation: {{ .Values.datadog.hostVolumeMountPropagation }}
       readOnly: true
-    - name: host-dpkg-dir
-      mountPath: /host/var/lib/dpkg
-      readOnly: true
-    - name: host-rpm-dir
-      mountPath: /host/var/lib/rpm
-      readOnly: true
+      {{- /* a 1.30 kubelet fails the pod on recursiveReadOnly when its runtime supports it, and the version skew policy keeps 1.30 kubelets out of 1.34 clusters */}}
+      {{- if and (semverCompare ">=1.34.0-0" .Capabilities.KubeVersion.Version) (eq (toString (default "None" .Values.datadog.hostVolumeMountPropagation)) "None") }}
+      recursiveReadOnly: IfPossible
+      {{- end }}
+    {{- end }}
     {{- if eq (include "should-add-host-path-for-os-release-paths" .) "true" }}
     {{- if ne .Values.datadog.osReleasePath "/etc/redhat-release" }}
     - name: etc-redhat-release

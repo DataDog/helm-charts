@@ -107,12 +107,36 @@ func TestSecretReferenceAndHardening(t *testing.T) {
 				assert.Equal(t, "1Gi", container.Resources.Limits.Memory().String())
 			}
 			if container.Name == "traceroute-server" {
-				require.NotNil(t, container.ReadinessProbe)
-				require.NotNil(t, container.ReadinessProbe.HTTPGet)
-				assert.Equal(t, container.LivenessProbe.HTTPGet.Path, container.ReadinessProbe.HTTPGet.Path)
-				assert.Equal(t, container.LivenessProbe.HTTPGet.Port, container.ReadinessProbe.HTTPGet.Port)
+				assert.Equal(t, []string{"--addr", "127.0.0.1:3765"}, container.Command[1:3])
+				// An HTTP probe targets the pod IP, which a server on loopback does not answer.
+				for _, probe := range []*corev1.Probe{container.LivenessProbe, container.ReadinessProbe} {
+					require.NotNil(t, probe)
+					assert.Nil(t, probe.HTTPGet)
+					require.NotNil(t, probe.Exec)
+					assert.Equal(t, []string{"wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:3765/health"}, probe.Exec.Command)
+				}
+			}
+			if container.Name == "synthetics-private-location" {
+				assert.Contains(t, container.Env, corev1.EnvVar{Name: "DATADOG_TRACEROUTE_HTTP_URL", Value: "http://127.0.0.1:3765"})
+				assert.Contains(t, container.Env, corev1.EnvVar{Name: "DATADOG_BROWSER_POOL_URL", Value: "http://127.0.0.1:9444"})
+				// The worker still advertises its own forward proxy and DNS resolver to pooled browsers on POD_IP.
+				var hasPodIP bool
+				for _, env := range container.Env {
+					hasPodIP = hasPodIP || env.Name == "POD_IP"
+				}
+				assert.True(t, hasPodIP)
 			}
 			if container.Name == "browser-pool" {
+				// Without POD_IP the daemon and its per-browser proxies listen on loopback only.
+				for _, env := range container.Env {
+					assert.NotEqual(t, "POD_IP", env.Name)
+				}
+				for _, probe := range []*corev1.Probe{container.LivenessProbe, container.ReadinessProbe} {
+					require.NotNil(t, probe)
+					assert.Nil(t, probe.HTTPGet)
+					require.NotNil(t, probe.Exec)
+					assert.Equal(t, []string{"wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:9444/health"}, probe.Exec.Command)
+				}
 				assert.Equal(t, "/usr/local/bin/dumb-init", container.Command[0])
 				assert.Contains(t, container.Command[len(container.Command)-1], "-name 'browser-*' -user nobody")
 				assert.Contains(t, container.Command[len(container.Command)-1], "exec node")
@@ -129,7 +153,7 @@ func TestInvalidMultiContainerConfiguration(t *testing.T) {
 	}{
 		{"missing secret", map[string]string{"multiContainer.browserPool.adminTokenSecret.name": `""`}, "adminTokenSecret.name"},
 		{"missing key", map[string]string{"multiContainer.browserPool.adminTokenSecret.key": `""`}, "adminTokenSecret.key"},
-		{"missing create", map[string]string{"multiContainer.networkPolicy.create": "null"}, "must be set to true or false"},
+		{"null create", map[string]string{"multiContainer.networkPolicy.create": "null"}, "must be set to true or false"},
 		{"non-bool create", map[string]string{"multiContainer.networkPolicy.create": `"yes"`}, "must be set to true or false"},
 		{"token override", map[string]string{"env": `[{"name":"BROWSER_POOL_ADMIN_TOKEN","value":"unsafe"}]`}, "not env"},
 		{"missing DNS", map[string]string{"multiContainer.networkPolicy.create": "true"}, "must specify DNS"},
@@ -154,6 +178,27 @@ func TestInvalidMultiContainerConfiguration(t *testing.T) {
 			assert.Contains(t, output.Output.Stderr(), test.message)
 		})
 	}
+}
+
+func TestNetworkPolicyCreatedByDefault(t *testing.T) {
+	command := multiContainerCommand(nil)
+	delete(command.OverridesJson, "multiContainer.networkPolicy.create")
+	_, err := common.RenderChart(t, command)
+	var output *shell.ErrWithCmdOutput
+	require.ErrorAs(t, err, &output)
+	assert.Contains(t, output.Output.Stderr(), "must specify DNS")
+
+	command.OverridesJson["multiContainer.networkPolicy.dns.to"] = `[{"ipBlock":{"cidr":"169.254.20.10/32"}}]`
+	command.ShowOnly = []string{"templates/network-policy.yaml"}
+	manifest, err := common.RenderChart(t, command)
+	require.NoError(t, err)
+	assert.Contains(t, manifest, "kind: NetworkPolicy")
+}
+
+func TestNetworkPolicyNotCreatedWhenDisabled(t *testing.T) {
+	manifest, err := common.RenderChart(t, multiContainerCommand(nil))
+	require.NoError(t, err)
+	assert.NotContains(t, manifest, "kind: NetworkPolicy")
 }
 
 func renderPolicy(t *testing.T, overrides map[string]string) networkingv1.NetworkPolicy {
@@ -330,6 +375,7 @@ func TestFullFamilyBlocksAndExceptions(t *testing.T) {
 	assert.Equal(t, "10.0.0.1/32", policy.Spec.Egress[2].To[0].IPBlock.CIDR)
 	assert.Equal(t, "fd00::1/128", policy.Spec.Egress[2].To[1].IPBlock.CIDR)
 	overrides["multiContainer.networkPolicy.enableDefaultBlockedIpRanges"] = "false"
+	overrides["allowCriticalInfraRequests"] = "true"
 	overrides["multiContainer.networkPolicy.blockedIPRanges"] = `{"IPv4":["192.0.2.1"],"IPv6":[]}`
 	policy = renderPolicy(t, overrides)
 	require.Len(t, policy.Spec.Egress, 4)
@@ -432,6 +478,82 @@ func TestConfigSources(t *testing.T) {
 				require.NotNil(t, config.ConfigMap)
 				assert.Equal(t, "existing-config", config.ConfigMap.Name)
 			}
+		})
+	}
+}
+
+func TestCriticalInfraRangesInPolicy(t *testing.T) {
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		blocked   []string
+		reachable []string
+	}{
+		{
+			name:      "blocks no extra address by default",
+			overrides: map[string]string{"multiContainer.networkPolicy.enableDefaultBlockedIpRanges": "false"},
+			reachable: []string{"169.254.169.254/32", "fd00:ec2::254/128"},
+		},
+		{
+			name: "blocks the configured critical infrastructure ranges",
+			overrides: map[string]string{
+				"multiContainer.networkPolicy.enableDefaultBlockedIpRanges": "false",
+				"multiContainer.networkPolicy.criticalInfraIPRanges":        `{"IPv4":["10.20.0.5"],"IPv6":[]}`,
+			},
+			blocked:   []string{"10.20.0.5/32"},
+			reachable: []string{"169.254.169.254/32"},
+		},
+		{
+			name: "does not block them when critical infrastructure requests are allowed",
+			overrides: map[string]string{
+				"multiContainer.networkPolicy.enableDefaultBlockedIpRanges": "false",
+				"multiContainer.networkPolicy.criticalInfraIPRanges":        `{"IPv4":["10.20.0.5"],"IPv6":[]}`,
+				"allowCriticalInfraRequests":                                "true",
+			},
+			reachable: []string{"10.20.0.5/32"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			policy := renderPolicy(t, test.overrides)
+			allowAll := policy.Spec.Egress[len(policy.Spec.Egress)-1]
+			var except []string
+			for _, peer := range allowAll.To {
+				except = append(except, peer.IPBlock.Except...)
+			}
+			for _, cidr := range test.blocked {
+				assert.Contains(t, except, cidr)
+			}
+			for _, cidr := range test.reachable {
+				assert.NotContains(t, except, cidr)
+			}
+		})
+	}
+}
+
+func TestCriticalInfraEnvOnWorker(t *testing.T) {
+	workerEnv := func(deployment appsv1.Deployment) map[string]string {
+		env := map[string]string{}
+		for _, variable := range deployment.Spec.Template.Spec.Containers[0].Env {
+			env[variable.Name] = variable.Value
+		}
+		return env
+	}
+	for _, allow := range []string{"false", "true"} {
+		t.Run("multi-container "+allow, func(t *testing.T) {
+			deployment := renderDeployment(t, multiContainerCommand(map[string]string{"allowCriticalInfraRequests": allow}))
+			assert.Equal(t, allow, workerEnv(deployment)["DATADOG_ALLOW_CRITICAL_INFRA_REQUESTS"])
+		})
+		t.Run("single-container "+allow, func(t *testing.T) {
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName: "test", ChartPath: "../../charts/synthetics-private-location",
+				ShowOnly:      []string{"templates/deployment.yaml"},
+				OverridesJson: map[string]string{"allowCriticalInfraRequests": allow},
+			})
+			require.NoError(t, err)
+			var deployment appsv1.Deployment
+			common.Unmarshal(t, manifest, &deployment)
+			assert.Equal(t, allow, workerEnv(deployment)["DATADOG_ALLOW_CRITICAL_INFRA_REQUESTS"])
 		})
 	}
 }

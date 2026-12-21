@@ -2,6 +2,7 @@ package datadog_operator
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -47,7 +48,7 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
-			name: "defaultDataPlaneEnabled linux auto without site renders false",
+			name: "defaultDataPlaneEnabled linux default without site renders true",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
 				ChartPath:   "../../charts/datadog-operator",
@@ -55,11 +56,11 @@ func Test_operator_chart(t *testing.T) {
 				Values:      []string{"../../charts/datadog-operator/values.yaml"},
 				Overrides:   map[string]string{},
 			},
-			assertions: verifyDefaultDataPlaneLinuxEnabled("false"),
+			assertions: verifyDefaultDataPlaneLinuxEnabled("true"),
 			skipTest:   SkipTest,
 		},
 		{
-			name: "defaultDataPlaneEnabled linux auto on AP1 renders true",
+			name: "defaultDataPlaneEnabled linux default on AP1 renders true",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
 				ChartPath:   "../../charts/datadog-operator",
@@ -73,7 +74,7 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
-			name: "defaultDataPlaneEnabled linux auto on AP2 renders true",
+			name: "defaultDataPlaneEnabled linux default on AP2 renders true",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
 				ChartPath:   "../../charts/datadog-operator",
@@ -102,7 +103,7 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
-			name: "defaultDataPlaneEnabled linux auto on non-AP1/AP2 site renders false",
+			name: "defaultDataPlaneEnabled linux default on EU site renders true",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
 				ChartPath:   "../../charts/datadog-operator",
@@ -110,6 +111,21 @@ func Test_operator_chart(t *testing.T) {
 				Values:      []string{"../../charts/datadog-operator/values.yaml"},
 				Overrides: map[string]string{
 					"site": "datadoghq.eu",
+				},
+			},
+			assertions: verifyDefaultDataPlaneLinuxEnabled("true"),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "defaultDataPlaneEnabled linux false renders false on EU site",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"site":                          "datadoghq.eu",
+					"defaultDataPlaneEnabled.linux": "false",
 				},
 			},
 			assertions: verifyDefaultDataPlaneLinuxEnabled("false"),
@@ -146,6 +162,21 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
+			name: "defaultDataPlaneEnabled linux auto is accepted as true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"site":                          "datadoghq.eu",
+					"defaultDataPlaneEnabled.linux": "auto",
+				},
+			},
+			assertions: verifyDefaultDataPlaneLinuxEnabled("true"),
+			skipTest:   SkipTest,
+		},
+		{
 			name: "defaultDataPlaneEnabled linux env override is not duplicated",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",
@@ -159,6 +190,195 @@ func Test_operator_chart(t *testing.T) {
 				},
 			},
 			assertions: verifyDefaultDataPlaneLinuxEnabled("false"),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling enabled by default renders DD_STATE_POLLING_ENABLED true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides:   map[string]string{},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"true"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling disabled renders DD_STATE_POLLING_ENABLED false",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"statePolling.enabled": "false",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"false"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling enabled as a string renders the boolean value",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				OverridesJson: map[string]string{
+					"statePolling.enabled": `"false"`,
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"false"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling enabled null renders DD_STATE_POLLING_ENABLED true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				OverridesJson: map[string]string{
+					"statePolling.enabled": "null",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"true"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling key missing (reuse-values upgrade) renders DD_STATE_POLLING_ENABLED true",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				OverridesJson: map[string]string{
+					"statePolling": "null",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"true"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling env override is not duplicated",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"env[0].name":  "DD_STATE_POLLING_ENABLED",
+					"env[0].value": "false",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", []string{"false"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "statePolling is not rendered before Operator 1.33.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.32.0",
+				},
+			},
+			assertions: verifyEnvValues("DD_STATE_POLLING_ENABLED", nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend options are not rendered by default",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.34.0",
+				},
+			},
+			assertions: verifySecretBackendArgs(nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend options render on Operator 1.34.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                                "1.34.0",
+					"secretBackend.type":                       "k8s.secrets",
+					"secretBackend.allowedNamespaces[0]":       "shared",
+					"secretBackend.allowedNamespaces[1]":       "team-a",
+					"secretBackend.resourceReferences.enabled": "true",
+				},
+				OverridesJson: map[string]string{
+					"secretBackend.config": `{"timeout":10,"name":"a \"b\""}`,
+				},
+			},
+			assertions: verifySecretBackendArgs([]string{
+				"-secretBackendType=k8s.secrets",
+				`-secretBackendConfig={"name":"a \"b\"","timeout":10}`,
+				"-secretAllowedNamespaces=shared,team-a",
+				"-resourceSecretReferencesEnabled=true",
+			}),
+			skipTest: SkipTest,
+		},
+		{
+			name: "secret reference options are not rendered before Operator 1.34.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                                "1.33.0",
+					"secretBackend.type":                       "k8s.secrets",
+					"secretBackend.allowedNamespaces[0]":       "shared",
+					"secretBackend.resourceReferences.enabled": "true",
+				},
+			},
+			assertions: verifySecretBackendArgs([]string{"-secretBackendType=k8s.secrets"}),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend type is not rendered before Operator 1.32.0",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":          "1.31.0",
+					"secretBackend.type": "k8s.secrets",
+				},
+				OverridesJson: map[string]string{
+					"secretBackend.config": `{"timeout":10}`,
+				},
+			},
+			assertions: verifySecretBackendArgs(nil),
+			skipTest:   SkipTest,
+		},
+		{
+			name: "secret backend keys missing (reuse-values upgrade) renders",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag": "1.34.0",
+				},
+				OverridesJson: map[string]string{
+					"secretBackend.resourceReferences": "null",
+				},
+			},
+			assertions: verifySecretBackendArgs(nil),
 			skipTest:   SkipTest,
 		},
 		{
@@ -431,6 +651,32 @@ func Test_operator_chart(t *testing.T) {
 	}
 }
 
+func Test_operator_chart_defaultDataPlaneEnabled_invalid(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"defaultDataPlaneEnabled.linux": "yes",
+		},
+	})
+	assert.ErrorContains(t, err, `defaultDataPlaneEnabled.linux must be true or false; got "yes"`)
+}
+
+func Test_operator_chart_statePolling_invalid(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog-operator",
+		ChartPath:   "../../charts/datadog-operator",
+		ShowOnly:    []string{"templates/deployment.yaml"},
+		Values:      []string{"../../charts/datadog-operator/values.yaml"},
+		Overrides: map[string]string{
+			"statePolling.enabled": "no",
+		},
+	})
+	assert.ErrorContains(t, err, `statePolling.enabled must be true or false; got "no"`)
+}
+
 func verifyDeployment(t *testing.T, manifest string) {
 	var deployment appsv1.Deployment
 	common.Unmarshal(t, manifest, &deployment)
@@ -506,6 +752,39 @@ func verifyDefaultDataPlaneLinuxEnabled(expected string) func(t *testing.T, mani
 			}
 		}
 		assert.Equal(t, []string{expected}, values)
+	}
+}
+
+func verifyEnvValues(name string, expected []string) func(t *testing.T, manifest string) {
+	return func(t *testing.T, manifest string) {
+		var deployment appsv1.Deployment
+		common.Unmarshal(t, manifest, &deployment)
+		operatorContainer := deployment.Spec.Template.Spec.Containers[0]
+		var values []string
+		for _, env := range operatorContainer.Env {
+			if env.Name == name {
+				values = append(values, env.Value)
+			}
+		}
+		assert.Equal(t, expected, values)
+	}
+}
+
+// verifySecretBackendArgs checks the secret-generic-connector and secret reference args, in order.
+func verifySecretBackendArgs(expected []string) func(t *testing.T, manifest string) {
+	prefixes := []string{"-secretBackendType=", "-secretBackendConfig=", "-secretAllowedNamespaces=", "-resourceSecretReferencesEnabled="}
+	return func(t *testing.T, manifest string) {
+		var deployment appsv1.Deployment
+		common.Unmarshal(t, manifest, &deployment)
+		var args []string
+		for _, arg := range deployment.Spec.Template.Spec.Containers[0].Args {
+			for _, prefix := range prefixes {
+				if strings.HasPrefix(arg, prefix) {
+					args = append(args, arg)
+				}
+			}
+		}
+		assert.Equal(t, expected, args)
 	}
 }
 
