@@ -48105,6 +48105,27 @@ entries:
     version: 0.1.0
   private-action-runner:
   - apiVersion: v2
+    appVersion: v1.22.3
+    created: "2026-12-21T11:26:19.941557743Z"
+    description: Datadog Private Action Runner
+    digest: 63449537a02d7aa8516fbb4ddf3fa40946e161068039bb4fb8279c1f31996fa5
+    home: https://www.datadoghq.com
+    icon: https://static.datadoghq.com/static/images/logos/_datadog_avatar.svg
+    keywords:
+    - app builder
+    - workflow automation
+    maintainers:
+    - email: support@datadoghq.com
+      name: Datadog
+    name: private-action-runner
+    sources:
+    - https://docs.datadoghq.com/service_management/workflows/private_actions
+    - https://app.datadoghq.com/app-builder/private-action-runners
+    type: application
+    urls:
+    - https://github.com/DataDog/helm-charts/releases/download/private-action-runner-1.32.0/private-action-runner-1.32.0.tgz
+    version: 1.32.0
+  - apiVersion: v2
     appVersion: v1.22.2
     created: "2026-12-18T17:51:11.108239493Z"
     description: Datadog Private Action Runner
@@ -52010,4 +52031,4 @@ entries:
     urls:
     - https://github.com/DataDog/helm-charts/releases/download/synthetics-private-location-0.1.0/synthetics-private-location-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-21T09:57:52.437983358Z"
+generated: "2026-12-21T11:26:19.944594242Z"
