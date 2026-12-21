@@ -443,6 +443,7 @@ datadog.envFrom: spec.override.nodeAgent.envFrom
 datadog.excludePauseContainer: ""
 datadog.expvarPort: ""
 datadog.gpuMonitoring.configureCgroupPerms: ""
+datadog.gpuMonitoring.driverEvents.enabled: ""
 datadog.gpuMonitoring.enabled: ""
 datadog.gpuMonitoring.privilegedMode: ""
 datadog.gpuMonitoring.runtimeClassName: ""
