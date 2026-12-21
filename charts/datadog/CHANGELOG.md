@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.291.1
+
+* Split the Agent Data Plane default into named steps (`data-plane-default-allowed` and `data-plane-has-active-pipeline`), mirroring how the Datadog Operator now resolves its Data Plane default. No change in behavior.
+
 ## 3.291.0
 
 * Bump Datadog Operator chart dependency to 2.34.0.
