@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 1.31.1
+
+* ACTP-809: Inline `SELinuxOptions` schema to fix Helm 3.22.2 compatibility — external `$ref` resolution is no longer supported ([#3138](https://github.com/DataDog/helm-charts/pull/3138)).
+
 ## 1.31.0
 
 * Bump private actions runner version to v1.22.2!
