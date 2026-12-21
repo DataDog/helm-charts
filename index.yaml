@@ -36268,6 +36268,28 @@ entries:
   datadog-crds:
   - apiVersion: v1
     appVersion: "1"
+    created: "2026-12-21T09:57:52.435981357Z"
+    description: Datadog Kubernetes CRDs chart
+    digest: 4d4f16ff491c1bd80c5b27fceac029844b1ece8628744a0fc81142da05fc6beb
+    home: https://www.datadoghq.com
+    icon: https://static.datadoghq.com/static/images/logos/_datadog_avatar.svg
+    keywords:
+    - monitoring
+    - alerting
+    - metric
+    maintainers:
+    - email: support@datadoghq.com
+      name: Datadog
+    name: datadog-crds
+    sources:
+    - https://app.datadoghq.com/account/settings#agent/kubernetes
+    - https://github.com/DataDog/datadog-operator
+    - https://docs.datadoghq.com/agent/cluster_agent/external_metrics
+    urls:
+    - https://github.com/DataDog/helm-charts/releases/download/datadog-crds-2.27.0/datadog-crds-2.27.0.tgz
+    version: 2.27.0
+  - apiVersion: v1
+    appVersion: "1"
     created: "2026-12-01T12:07:37.915940563Z"
     description: Datadog Kubernetes CRDs chart
     digest: 2e33ec233efa7a5317a49d72074a41b7735a4009333dc5eafff1d3bcb5d1a3ce
@@ -51988,4 +52010,4 @@ entries:
     urls:
     - https://github.com/DataDog/helm-charts/releases/download/synthetics-private-location-0.1.0/synthetics-private-location-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-21T07:52:11.669747768Z"
+generated: "2026-12-21T09:57:52.437983358Z"
