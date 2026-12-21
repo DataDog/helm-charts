@@ -218,6 +218,19 @@ false
 {{- end -}}
 
 {{/*
+Return true if system-probe should collect GPU driver events from the kernel log (/dev/kmsg).
+Requires privileged GPU monitoring. Not available on GKE Autopilot and GDC, whose WorkloadAllowlist
+doesn't allow the SYSLOG capability or the /dev/kmsg hostPath.
+*/}}
+{{- define "should-enable-gpu-driver-events" -}}
+{{- if and .Values.datadog.gpuMonitoring.enabled .Values.datadog.gpuMonitoring.privilegedMode (.Values.datadog.gpuMonitoring.driverEvents | default dict).enabled (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return the RuntimeClass of the agent pods for GPU monitoring ("" = none). datadog.gpuMonitoring.runtimeClassName
 is used as given, except that nvidia is treated as none for a non-NVIDIA vendor (their nodes have no nvidia
 RuntimeClass).
@@ -1862,7 +1875,7 @@ securityContext:
     {{ toYaml .securityContext.windowsOptions }}
   {{- end -}}
 {{- else }}
-{{- if or .securityContext .sysAdmin .mknod .packetCapture (and .seccomp .kubeversion (semverCompare ">=1.19.0" .kubeversion)) (and .apparmor .kubeversion (semverCompare ">=1.30.0" .kubeversion)) -}}
+{{- if or .securityContext .sysAdmin .mknod .syslog .packetCapture (and .seccomp .kubeversion (semverCompare ">=1.19.0" .kubeversion)) (and .apparmor .kubeversion (semverCompare ">=1.30.0" .kubeversion)) -}}
   {{- /* Define default values for the added capabilities and securityContext */ -}}
   {{- $addedCapabilities := list -}}
   {{- $securityContext := dict -}}
@@ -1879,6 +1892,9 @@ securityContext:
   {{- end -}}
   {{- if .kill -}}
     {{- $addedCapabilities = append $addedCapabilities "KILL" -}}
+  {{- end -}}
+  {{- if and .syslog (not (has "SYSLOG" $addedCapabilities)) -}}
+    {{- $addedCapabilities = append $addedCapabilities "SYSLOG" -}}
   {{- end -}}
   {{- if .packetCapture -}}
     {{- range list "SYS_ADMIN" "SYS_RESOURCE" "NET_ADMIN" "NET_RAW" "IPC_LOCK" -}}
