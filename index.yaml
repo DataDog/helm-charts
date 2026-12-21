@@ -39324,6 +39324,35 @@ entries:
     version: 0.1.0
   datadog-operator:
   - apiVersion: v2
+    appVersion: 1.33.0
+    created: "2026-12-21T14:07:44.007471515Z"
+    dependencies:
+    - alias: datadogCRDs
+      condition: installCRDs
+      name: datadog-crds
+      repository: https://helm.datadoghq.com
+      tags:
+      - install-crds
+      version: 2.27.0
+    description: Datadog Operator
+    digest: 7b18e315f6697b8932c0a8eb11eed9967aab917896c1e9c723b6bae19e744f6d
+    home: https://www.datadoghq.com
+    icon: https://static.datadoghq.com/static/images/logos/_datadog_avatar.svg
+    keywords:
+    - monitoring
+    - alerting
+    - metric
+    maintainers:
+    - email: support@datadoghq.com
+      name: Datadog
+    name: datadog-operator
+    sources:
+    - https://app.datadoghq.com/account/settings#agent/kubernetes
+    - https://github.com/DataDog/datadog-agent
+    urls:
+    - https://github.com/DataDog/helm-charts/releases/download/datadog-operator-2.34.0/datadog-operator-2.34.0.tgz
+    version: 2.34.0
+  - apiVersion: v2
     appVersion: 1.33.0-rc.3
     created: "2026-12-15T16:08:21.010459802Z"
     dependencies:
@@ -52079,4 +52108,4 @@ entries:
     urls:
     - https://github.com/DataDog/helm-charts/releases/download/synthetics-private-location-0.1.0/synthetics-private-location-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-21T13:28:24.22857974Z"
+generated: "2026-12-21T14:07:44.00965377Z"
