@@ -1,4 +1,5 @@
 {{- define "container-agent" -}}
+{{- $nodePAR := and .Values.datadog.privateActionRunner.enabled (eq .Values.targetSystem "linux") -}}
 - name: agent
   image: "{{ include "image-path" (dict "root" .Values "image" .Values.agents.image) }}"
   imagePullPolicy: {{ .Values.agents.image.pullPolicy }}
@@ -14,6 +15,10 @@
 {{ toYaml .Values.agents.containers.agent.command | indent 4 }}
   {{- else }}
   command: ["agent", "run"]
+  {{- end }}
+  {{- if $nodePAR }}
+  args:
+    - -E=/etc/privateactionrunner/privateactionrunner.yaml
   {{- end }}
 {{ include "generate-security-context" (dict "securityContext" .Values.agents.containers.agent.securityContext "targetSystem" .Values.targetSystem "seccomp" "" "kubeversion" .Capabilities.KubeVersion.Version "sysAdmin" (and (eq (include "should-enable-sbom-container-image-collection" .) "true") (and .Values.datadog.sbom.containerImage.uncompressedLayersSupport (not .Values.datadog.sbom.containerImage.overlayFSDirectScan))) "apparmor" (and .Values.agents.podSecurity.apparmor.enabled (eq (include "should-set-sbom-container-image-use-mount" .) "true") "unconfined") "mknod" (and .Values.datadog.gpuMonitoring.enabled (eq (include "gpu-monitoring-vendor" .) "nvidia"))) | indent 2 }}
   resources:
@@ -84,8 +89,10 @@
     {{- include "fips-envvar" . | nindent 4 }}
     {{- include "processes-common-envs" . | nindent 4 }}
     {{- if eq (include "node-par-split-enabled" .) "true" }}
+    {{- if ne (include "agent-container-sets-env" (dict "root" . "name" "DD_PRIVATE_ACTION_RUNNER_ENABLED")) "true" }}
     - name: DD_PRIVATE_ACTION_RUNNER_ENABLED
       value: "true"
+    {{- end }}
     - name: DD_PRIVATE_ACTION_RUNNER_SPLIT_ENABLED
       value: "true"
     {{- end }}
@@ -422,6 +429,11 @@
     {{- end }}
     {{- include "container-crisocket-volumemounts" . | nindent 4 }}
     {{- include "container-cloudinit-volumemounts" . | nindent 4 }}
+    {{- if $nodePAR }}
+    - name: {{ template "datadog.fullname" . }}-privateactionrunner-config
+      mountPath: /etc/privateactionrunner
+      readOnly: true
+    {{- end }}
     {{- if and .Values.agents.useConfigMap (eq .Values.targetSystem "linux")}}
     - name: datadog-yaml
       mountPath: {{ template "datadog.confPath" . }}/datadog.yaml
