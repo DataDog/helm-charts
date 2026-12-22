@@ -1446,7 +1446,7 @@ datadog:
       # images through a mount, which also runs the Agent container unconfined when
       # agents.podSecurity.apparmor.enabled is set. They need it where the runtime discards
       # compressed layers, as on EKS and GKE. Agents 7.87.0 and later scan the storage in place,
-      # and from Agent 7.88.0 they use SYS_ADMIN to find the directories that a later image layer
+      # and from Agent 7.87.0 they use SYS_ADMIN to find the directories that a later image layer
       # replaced in containerd images. With this and overlayFSDirectScan both false, the Agent
       # exports each image, which fails where the runtime discards compressed layers.
       # See https://docs.datadoghq.com/security/cloud_security_management/troubleshooting/vulnerabilities/#uncompressed-container-image-layers
@@ -1454,7 +1454,7 @@ datadog:
 
       # datadog.sbom.containerImage.overlayFSDirectScan -- Scan container images in place from the container runtime storage, without the SYS_ADMIN capability that uncompressedLayersSupport grants.
       # This mounts the storage. Agents 7.87.0 and later scan in place by default, so for them this
-      # only removes SYS_ADMIN. Agent 7.88.0 and later use SYS_ADMIN to leave the packages of
+      # only removes SYS_ADMIN. Agent 7.87.0 and later use SYS_ADMIN to leave the packages of
       # directories that a later image layer replaced out of containerd image SBOMs.
       overlayFSDirectScan: false
 
