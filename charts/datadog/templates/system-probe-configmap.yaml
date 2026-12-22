@@ -126,30 +126,14 @@ data:
         enabled: {{ $.Values.datadog.securityAgent.runtime.network.enabled }}
       remote_configuration:
         enabled: {{ if and .Values.datadog.securityAgent.runtime.enabled (eq (include "datadog-remoteConfiguration-enabled" .) "true") -}} true {{else -}} false {{end}}
-{{- if .Values.datadog.securityAgent.runtime.activityDump.enabled }}
       activity_dump:
-        enabled: true
-        traced_cgroups_count: {{ $.Values.datadog.securityAgent.runtime.activityDump.tracedCgroupsCount }}
-        cgroup_dump_timeout: {{ $.Values.datadog.securityAgent.runtime.activityDump.cgroupDumpTimeout }}
-        cgroup_wait_list_size:  {{ $.Values.datadog.securityAgent.runtime.activityDump.cgroupWaitListSize }}
-        path_merge:
-          enabled: {{ $.Values.datadog.securityAgent.runtime.activityDump.pathMerge.enabled }}
         local_storage:
           output_directory: /var/run/sysprobe/runtime-security/profiles
-{{ else }}
-      activity_dump:
-        enabled: false
-        traced_cgroups_count: 0
-        local_storage:
-          output_directory: /var/run/sysprobe/runtime-security/profiles
-{{ end }}
       security_profile:
-        enabled: {{ $.Values.datadog.securityAgent.runtime.securityProfile.enabled }}
+        v2:
+          enabled: {{ $.Values.datadog.securityAgent.runtime.securityProfile.enabled }}
         anomaly_detection:
           enabled: {{ $.Values.datadog.securityAgent.runtime.securityProfile.anomalyDetection.enabled }}
-        auto_suppression:
-          enabled: {{ $.Values.datadog.securityAgent.runtime.securityProfile.autoSuppression.enabled }}
-        dir: /var/run/sysprobe/runtime-security/profiles
       enforcement:
         enabled: {{ and $.Values.datadog.securityAgent.runtime.enabled $.Values.datadog.securityAgent.runtime.enforcement.enabled }}
       compliance_module:
