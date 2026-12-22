@@ -1,6 +1,7 @@
 package datadog
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/DataDog/helm-charts/test/common"
@@ -19,19 +20,11 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 		expectADP bool
 		// userSetsDataPlaneEnv skips the check of the chart's DD_DATA_PLANE_ENABLED, which the case sets itself.
 		userSetsDataPlaneEnv bool
-		// expectDisabledEnv expects DD_DATA_PLANE_ENABLED=false when ADP is off: only for Agents that may default
-		// data_plane.enabled to true (7.88.0+, or an undeterminable version).
-		expectDisabledEnv bool
-		// useChartDefaultTag keeps the chart's default agents.image.tag. Other cases default to 7.87.0, below the
-		// 7.88.0 data_plane.enabled default, so bumping the chart's default tag doesn't change their expectations.
-		useChartDefaultTag bool
 	}{
 		{
-			// ADP is on for any default tag the chart ships (7.84.0+), whatever the tag's own data_plane default.
-			name:               "omitted with default agent enables ADP",
-			overrides:          map[string]string{},
-			expectADP:          true,
-			useChartDefaultTag: true,
+			name:      "omitted with default agent enables ADP",
+			overrides: map[string]string{},
+			expectADP: true,
 		},
 		{
 			name:      "omitted with agent 7.84.0 enables ADP",
@@ -74,8 +67,7 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 				"agents.image.tag":           "custom-build",
 				"agents.image.doNotCheckTag": "true",
 			},
-			expectADP:         false,
-			expectDisabledEnv: true,
+			expectADP: false,
 		},
 		{
 			name:      "omitted with DogStatsD pipeline disabled disables ADP",
@@ -199,10 +191,9 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 		},
 		// The version check reads agents.image.tag, so it can't tell which Agent a digest points to.
 		{
-			name:              "omitted with agents.image.digest disables ADP",
-			overrides:         map[string]string{"agents.image.digest": "sha256:9b4be18f644bd35dad2387f37d9859674080889642b970c0e924d027c4182f6d"},
-			expectADP:         false,
-			expectDisabledEnv: true,
+			name:      "omitted with agents.image.digest disables ADP",
+			overrides: map[string]string{"agents.image.digest": "sha256:9b4be18f644bd35dad2387f37d9859674080889642b970c0e924d027c4182f6d"},
+			expectADP: false,
 		},
 		{
 			name: "explicit true with agents.image.digest enables ADP",
@@ -232,52 +223,6 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 			overrides: map[string]string{"datadog.dataPlane.enabled": "false"},
 			expectADP: false,
 		},
-		// Agent 7.88.0 defaults data_plane.enabled to true in Linux containers, so the chart turns it off explicitly
-		// when it doesn't run ADP. Older Agents keep their own false default, which their ADP pre-flight mode needs.
-		{
-			name: "explicit false with agent 7.87.0 leaves DD_DATA_PLANE_ENABLED unset",
-			overrides: map[string]string{
-				"datadog.dataPlane.enabled": "false",
-				"agents.image.tag":          "7.87.0",
-			},
-			expectADP: false,
-		},
-		{
-			name: "explicit false with agent 7.88.0 sets DD_DATA_PLANE_ENABLED=false",
-			overrides: map[string]string{
-				"datadog.dataPlane.enabled": "false",
-				"agents.image.tag":          "7.88.0",
-			},
-			expectADP:         false,
-			expectDisabledEnv: true,
-		},
-		{
-			name: "explicit false with agent 7.88.0 release candidate sets DD_DATA_PLANE_ENABLED=false",
-			overrides: map[string]string{
-				"datadog.dataPlane.enabled": "false",
-				"agents.image.tag":          "7.88.0-rc.1-jmx",
-			},
-			expectADP:         false,
-			expectDisabledEnv: true,
-		},
-		{
-			name: "explicit false with floating agent 7 sets DD_DATA_PLANE_ENABLED=false",
-			overrides: map[string]string{
-				"datadog.dataPlane.enabled": "false",
-				"agents.image.tag":          "7",
-			},
-			expectADP:         false,
-			expectDisabledEnv: true,
-		},
-		{
-			name: "omitted on GKE GDC with agent 7.88.0 sets DD_DATA_PLANE_ENABLED=false",
-			overrides: map[string]string{
-				"providers.gke.gdc": "true",
-				"agents.image.tag":  "7.88.0",
-			},
-			expectADP:         false,
-			expectDisabledEnv: true,
-		},
 		{
 			name: "explicit true with agent older than the default minimum enables ADP",
 			overrides: map[string]string{
@@ -304,9 +249,6 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 				"datadog.apiKeyExistingSecret": "datadog-secret",
 				"datadog.appKeyExistingSecret": "datadog-secret",
 			}
-			if !tt.useChartDefaultTag {
-				overrides["agents.image.tag"] = "7.87.0"
-			}
 			for k, v := range tt.overrides {
 				overrides[k] = v
 			}
@@ -331,15 +273,9 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 			}
 			agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
 			require.True(t, ok, "expected agent container")
-			// On Agents that may default data_plane.enabled to true, the chart sets DD_DATA_PLANE_ENABLED both ways,
-			// so that default never decides whether the core Agent serves DogStatsD.
-			var expected []string
-			if tt.expectADP {
-				expected = []string{"true"}
-			} else if tt.expectDisabledEnv {
-				expected = []string{"false"}
-			}
-			assert.Equal(t, expected, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"),
+			// The chart sets DD_DATA_PLANE_ENABLED both ways, so the Agent's own data_plane.enabled default never
+			// decides whether the core Agent serves DogStatsD.
+			assert.Equal(t, []string{strconv.FormatBool(tt.expectADP)}, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"),
 				"unexpected DD_DATA_PLANE_ENABLED on agent container")
 		})
 	}
@@ -357,7 +293,6 @@ func Test_dataPlaneDefaultingWindows(t *testing.T) {
 			"datadog.apiKeyExistingSecret": "datadog-secret",
 			"datadog.appKeyExistingSecret": "datadog-secret",
 			"targetSystem":                 "windows",
-			"agents.image.tag":             "7.87.0",
 		},
 	})
 	require.NoError(t, err, "couldn't render template")
@@ -368,7 +303,7 @@ func Test_dataPlaneDefaultingWindows(t *testing.T) {
 	assert.False(t, hasADP, "agent-data-plane should not be enabled by default on Windows")
 	agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
 	require.True(t, ok, "expected agent container")
-	assert.Empty(t, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"), "Agent 7.87.0 keeps its own data_plane.enabled default")
+	assert.Equal(t, []string{"false"}, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"))
 }
 
 // Test_dataPlaneExplicitTrueWithoutPipelineFails verifies an explicit opt-in without any data pipeline still fails,
@@ -389,8 +324,8 @@ func Test_dataPlaneExplicitTrueWithoutPipelineFails(t *testing.T) {
 	assert.ErrorContains(t, err, "One or more data pipelines must be enabled when the Data Plane feature is enabled.")
 }
 
-// Test_dataPlaneDisabledEnvUserValueWins verifies that when Agent Data Plane resolves off on Agent 7.88.0, the chart's
-// explicit DD_DATA_PLANE_ENABLED=false on the agent container gives way to a value the user sets through env or envDict, with
+// Test_dataPlaneDisabledEnvUserValueWins verifies that when Agent Data Plane resolves off, the chart's explicit
+// DD_DATA_PLANE_ENABLED=false on the agent container gives way to a value the user sets through env or envDict, with
 // no duplicate entry.
 func Test_dataPlaneDisabledEnvUserValueWins(t *testing.T) {
 	tests := []struct {
@@ -441,7 +376,6 @@ func Test_dataPlaneDisabledEnvUserValueWins(t *testing.T) {
 				"datadog.apiKeyExistingSecret": "datadog-secret",
 				"datadog.appKeyExistingSecret": "datadog-secret",
 				"datadog.dataPlane.enabled":    "false",
-				"agents.image.tag":             "7.88.0",
 			}
 			for k, v := range tt.overrides {
 				overrides[k] = v
@@ -471,7 +405,7 @@ func Test_dataPlaneDisabledEnvUserValueWins(t *testing.T) {
 }
 
 // Test_dataPlaneDisabledOnClusterChecksRunner verifies the cluster checks runner's agent container, which never has an
-// agent-data-plane container, gets DD_DATA_PLANE_ENABLED=false on Agent 7.88.0+ so its core Agent keeps DogStatsD (used by JMXFetch in
+// agent-data-plane container, gets DD_DATA_PLANE_ENABLED=false so its core Agent keeps DogStatsD (used by JMXFetch in
 // the jmx variant) whatever the Agent's own default is, unless the user sets it through clusterChecksRunner.env or
 // envDict. datadog.env doesn't reach the runner.
 func Test_dataPlaneDisabledOnClusterChecksRunner(t *testing.T) {
@@ -481,27 +415,13 @@ func Test_dataPlaneDisabledOnClusterChecksRunner(t *testing.T) {
 		expected  []string
 	}{
 		{
-			name:      "agent 7.88.0",
+			name:      "default",
 			overrides: map[string]string{},
 			expected:  []string{"false"},
 		},
 		{
-			// Older Agents keep their own false default, which their ADP pre-flight mode needs.
-			name:      "agent 7.87.0",
-			overrides: map[string]string{"clusterChecksRunner.image.tag": "7.87.0"},
-			expected:  nil,
-		},
-		{
-			name: "doNotCheckTag",
-			overrides: map[string]string{
-				"clusterChecksRunner.image.tag":           "custom-build",
-				"clusterChecksRunner.image.doNotCheckTag": "true",
-			},
-			expected: []string{"false"},
-		},
-		{
-			name:      "latest",
-			overrides: map[string]string{"clusterChecksRunner.image.tag": "latest"},
+			name:      "older agent",
+			overrides: map[string]string{"clusterChecksRunner.image.tag": "7.60.0"},
 			expected:  []string{"false"},
 		},
 		{
@@ -537,10 +457,9 @@ func Test_dataPlaneDisabledOnClusterChecksRunner(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			overrides := map[string]string{
-				"datadog.apiKeyExistingSecret":  "datadog-secret",
-				"datadog.appKeyExistingSecret":  "datadog-secret",
-				"clusterChecksRunner.enabled":   "true",
-				"clusterChecksRunner.image.tag": "7.88.0",
+				"datadog.apiKeyExistingSecret": "datadog-secret",
+				"datadog.appKeyExistingSecret": "datadog-secret",
+				"clusterChecksRunner.enabled":  "true",
 			}
 			for k, v := range tt.overrides {
 				overrides[k] = v

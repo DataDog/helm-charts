@@ -278,30 +278,6 @@ clusterChecksRunner.env or clusterChecksRunner.envDict (datadog.env and datadog.
 {{- $found -}}
 {{- end -}}
 
-{{/*
-Return true if the Agent image may default `data_plane.enabled` to true on its own, so the chart sets
-`DD_DATA_PLANE_ENABLED=false` on a core Agent container that runs without Agent Data Plane next to it.
-
-Agent 7.88.0 and later default it to true in Linux containers, which stops the core Agent's DogStatsD listener.
-Older Agents default it to false and run ADP pre-flight mode only while that default applies, so an explicit false
-would turn pre-flight off on them. When the version can't be determined (`doNotCheckTag`, a digest, a floating
-`7` or `latest` tag, or a non-semver tag), assume the new default: a missing false there loses DogStatsD, while an
-extra false only turns pre-flight off.
-Usage: include "agent-may-default-data-plane-on" (dict "image" .Values.agents.image)
-*/}}
-{{- define "agent-may-default-data-plane-on" -}}
-{{- $version := regexReplaceAll "(-jmx|-full|-fips|-servercore)+$" (toString .image.tag) "" -}}
-{{- if or .image.doNotCheckTag .image.digest -}}
-true
-{{- else if not (regexMatch "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([-.+][0-9A-Za-z.-]+)?$" $version) -}}
-true
-{{- else if semverCompare ">=7.88.0-0" $version -}}
-true
-{{- else -}}
-false
-{{- end -}}
-{{- end -}}
-
 {{- define "check-dca-version" -}}
 {{- if not .Values.clusterAgent.image.doNotCheckTag -}}
 {{- $version := include "get-cluster-agent-version" . -}}
