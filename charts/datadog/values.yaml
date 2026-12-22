@@ -71,6 +71,25 @@ datadog:
   ## If set, this parameter takes precedence over "apiKey".
   apiKeyExistingSecret:  # <DATADOG_API_KEY_SECRET>
 
+  ## Workload Identity Federation: Agents exchange a Kubernetes service account token for intake keys, keeping the API key as a fallback.
+  ## Requires an API key, Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+, Linux nodes (not GKE Autopilot or GDC), and the cluster's service account issuer registered with Datadog.
+  workloadIdentity:
+    # datadog.workloadIdentity.enabled -- Authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected service account token. Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`, which the Agents use until their first token exchange succeeds.
+    enabled: false
+
+    # datadog.workloadIdentity.orgUUID -- UUID of the Datadog organization to authenticate to. The token audience is `datadog/<orgUUID>`.
+    orgUUID:  # <DATADOG_ORG_UUID>
+
+    # datadog.workloadIdentity.provider -- Identity provider the Agents authenticate with. Only `oidc` (the pod's Kubernetes service account token) is supported.
+    provider: oidc
+
+    # datadog.workloadIdentity.refreshIntervalMins -- (int) How often, in minutes, the Agent exchanges its identity for a new intake key (minimum 1). When unset, the Agent's default applies (60).
+    refreshIntervalMins:  # 60
+
+    oidc:
+      # datadog.workloadIdentity.oidc.expirationSeconds -- Requested lifetime of the projected service account token (minimum 600). The kubelet rotates it at 80% of this lifetime, and the Agent reads it from disk on every exchange.
+      expirationSeconds: 3600
+
   # datadog.appKey -- Datadog APP key required to use metricsProvider
 
   ## If you are using clusterAgent.metricsProvider.enabled = true, you must set
@@ -1397,6 +1416,12 @@ datadog:
     # datadog.gpuMonitoring.vendor -- GPU vendor of the nodes: `nvidia` or `amd`. With `amd`, the NVIDIA-only settings are skipped and, on Agent 7.86.0+, the AMD GPU check is enabled. Unknown values fall back to `nvidia`. Ignored on GKE Autopilot and GDC.
     vendor: "nvidia"
 
+    driverEvents:
+      # datadog.gpuMonitoring.driverEvents.enabled -- Collect GPU driver events (such as NVIDIA XID errors and NVLink faults) from the kernel log (Requires Agent 7.85.0+, datadog.gpuMonitoring.enabled and datadog.gpuMonitoring.privilegedMode).
+      # Adds the `SYSLOG` capability to the system-probe container and mounts the host's `/dev/kmsg` read-only into it.
+      # Ignored on GKE Autopilot and GDC.
+      enabled: false
+
     tracing:
       # datadog.gpuMonitoring.tracing.enabled -- Inject the GPU tracer into pods labeled `admission.datadoghq.com/gpu.enabled: "true"` (Requires Cluster Agent 7.85.0+, datadog.gpuMonitoring.enabled and clusterAgent.admissionController.enabled)
       enabled: false
@@ -1445,7 +1470,7 @@ datadog:
       analyzers: []
 
     host:
-      # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems
+      # datadog.sbom.host.enabled -- Enable SBOM collection for host filesystems. Mounts the host root at `/host/root` in the Agent container and sets `HOST_ROOT` to it, so the Agent container can read every host file. The mount is read-only at its top, and recursively with Kubernetes 1.34, `datadog.hostVolumeMountPropagation` set to `None`, containerd 2.0 or CRI-O 1.30, and Linux 5.12
       enabled: false
 
       # datadog.sbom.host.analyzers -- List of analyzers to use for host SBOM generation, such as `os` and `languages`. Empty leaves the Agent to its default analyzers
@@ -1730,7 +1755,7 @@ clusterAgent:
     name: cluster-agent
 
     # clusterAgent.image.tag -- Cluster Agent image tag to use
-    tag: 7.86.1
+    tag: 7.86.3
 
     # clusterAgent.image.digest -- Cluster Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -2354,7 +2379,7 @@ agents:
 
     # agents.image.tag -- Define the Agent version to use
     # Set a pinned version here. Do not append build variants: put `full` or `jmx` in `agents.image.tagSuffix`, and enable FIPS with `useFIPSAgent`. To stay on the latest stable Agent, leave this unset and upgrade the chart periodically.
-    tag: 7.86.1
+    tag: 7.86.3
 
     # agents.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -3083,7 +3108,7 @@ clusterChecksRunner:
     name: agent
 
     # clusterChecksRunner.image.tag -- Define the Agent version to use
-    tag: 7.86.1
+    tag: 7.86.3
 
     # clusterChecksRunner.image.digest -- Define Agent image digest to use, takes precedence over tag if specified
     digest: ""
@@ -3334,7 +3359,7 @@ clusterChecksRunner:
 operator:
   image:
     # operator.image.tag -- Define the Datadog Operator version to use
-    tag: 1.32.0
+    tag: 1.33.0
 
   datadogAgent:
     # operator.datadogAgent.enabled -- Enables Datadog Agent controller

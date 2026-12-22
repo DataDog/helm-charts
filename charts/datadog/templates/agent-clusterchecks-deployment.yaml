@@ -152,6 +152,9 @@ spec:
               secretKeyRef:
                 name: {{ template "datadog.apiSecretName" . }}
                 key: api-key
+          {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+          {{- include "datadog.workloadIdentity.env" . | nindent 10 }}
+          {{- end }}
           {{- if .Values.datadog.logLevel }}
           - name: DD_LOG_LEVEL
             value: {{ .Values.datadog.logLevel | quote }}
@@ -219,6 +222,9 @@ spec:
 {{ toYaml .Values.clusterChecksRunner.containers.agent.securityContext | indent 10 }}
 {{- end }}
         volumeMounts:
+          {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+          {{- include "datadog.workloadIdentity.volumeMount" . | nindent 10 }}
+          {{- end }}
           - name: datadogrun
             mountPath: /opt/datadog-agent/run
           - name: varlog
@@ -260,6 +266,9 @@ spec:
 {{- $startup := .Values.clusterChecksRunner.startupProbe }}
 {{ include "probe.http" (dict "settings" $startup "path" "/startup" "port" $healthPort) | indent 10 }}
       volumes:
+        {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+        {{- include "datadog.workloadIdentity.volume" . | nindent 8 }}
+        {{- end }}
         - name: datadogrun
           emptyDir: {}
         - name: varlog
