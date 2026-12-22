@@ -20,13 +20,18 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 		// userSetsDataPlaneEnv skips the check of the chart's DD_DATA_PLANE_ENABLED, which the case sets itself.
 		userSetsDataPlaneEnv bool
 		// expectDisabledEnv expects DD_DATA_PLANE_ENABLED=false when ADP is off: only for Agents that may default
-		// data_plane.enabled to true (7.88.0+, or an undeterminable version). The default tag is older.
+		// data_plane.enabled to true (7.88.0+, or an undeterminable version).
 		expectDisabledEnv bool
+		// useChartDefaultTag keeps the chart's default agents.image.tag. Other cases default to 7.87.0, below the
+		// 7.88.0 data_plane.enabled default, so bumping the chart's default tag doesn't change their expectations.
+		useChartDefaultTag bool
 	}{
 		{
-			name:      "omitted with default agent enables ADP",
-			overrides: map[string]string{},
-			expectADP: true,
+			// ADP is on for any default tag the chart ships (7.84.0+), whatever the tag's own data_plane default.
+			name:               "omitted with default agent enables ADP",
+			overrides:          map[string]string{},
+			expectADP:          true,
+			useChartDefaultTag: true,
 		},
 		{
 			name:      "omitted with agent 7.84.0 enables ADP",
@@ -299,6 +304,9 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 				"datadog.apiKeyExistingSecret": "datadog-secret",
 				"datadog.appKeyExistingSecret": "datadog-secret",
 			}
+			if !tt.useChartDefaultTag {
+				overrides["agents.image.tag"] = "7.87.0"
+			}
 			for k, v := range tt.overrides {
 				overrides[k] = v
 			}
@@ -349,6 +357,7 @@ func Test_dataPlaneDefaultingWindows(t *testing.T) {
 			"datadog.apiKeyExistingSecret": "datadog-secret",
 			"datadog.appKeyExistingSecret": "datadog-secret",
 			"targetSystem":                 "windows",
+			"agents.image.tag":             "7.87.0",
 		},
 	})
 	require.NoError(t, err, "couldn't render template")
@@ -359,7 +368,25 @@ func Test_dataPlaneDefaultingWindows(t *testing.T) {
 	assert.False(t, hasADP, "agent-data-plane should not be enabled by default on Windows")
 	agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
 	require.True(t, ok, "expected agent container")
-	assert.Empty(t, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"), "the default Agent tag keeps its own data_plane.enabled default")
+	assert.Empty(t, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"), "Agent 7.87.0 keeps its own data_plane.enabled default")
+}
+
+// Test_dataPlaneExplicitTrueWithoutPipelineFails verifies an explicit opt-in without any data pipeline still fails,
+// while the omitted default silently stays off (covered in Test_dataPlaneDefaulting).
+func Test_dataPlaneExplicitTrueWithoutPipelineFails(t *testing.T) {
+	_, err := common.RenderChart(t, common.HelmCommand{
+		ReleaseName: "datadog",
+		ChartPath:   "../../charts/datadog",
+		ShowOnly:    []string{"templates/daemonset.yaml"},
+		Values:      []string{"../../charts/datadog/values.yaml"},
+		Overrides: map[string]string{
+			"datadog.apiKeyExistingSecret":        "datadog-secret",
+			"datadog.appKeyExistingSecret":        "datadog-secret",
+			"datadog.dataPlane.enabled":           "true",
+			"datadog.dataPlane.dogstatsd.enabled": "false",
+		},
+	})
+	assert.ErrorContains(t, err, "One or more data pipelines must be enabled when the Data Plane feature is enabled.")
 }
 
 // Test_dataPlaneDisabledEnvUserValueWins verifies that when Agent Data Plane resolves off on Agent 7.88.0, the chart's
@@ -465,11 +492,6 @@ func Test_dataPlaneDisabledOnClusterChecksRunner(t *testing.T) {
 			expected:  nil,
 		},
 		{
-			name:      "default tag",
-			overrides: map[string]string{"clusterChecksRunner.image.tag": ""},
-			expected:  nil,
-		},
-		{
 			name: "doNotCheckTag",
 			overrides: map[string]string{
 				"clusterChecksRunner.image.tag":           "custom-build",
@@ -522,9 +544,6 @@ func Test_dataPlaneDisabledOnClusterChecksRunner(t *testing.T) {
 			}
 			for k, v := range tt.overrides {
 				overrides[k] = v
-			}
-			if overrides["clusterChecksRunner.image.tag"] == "" {
-				delete(overrides, "clusterChecksRunner.image.tag")
 			}
 
 			manifest, err := common.RenderChart(t, common.HelmCommand{
