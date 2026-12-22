@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.291.3
+
+* [datadog] Remove CWS Activity Dump and Security Profile v1 config options ([#3135](https://github.com/DataDog/helm-charts/pull/3135)).
+
 ## 3.291.2
 
 * Correct the Agent version in the descriptions of `datadog.sbom.containerImage.uncompressedLayersSupport` and `overlayFSDirectScan`: Agent 7.87.0 and later use the `SYS_ADMIN` capability in their in-place scans to find the directories that a later image layer replaced in containerd images. The 3.285.1 entry said Agent 7.88.0.
