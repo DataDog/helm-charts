@@ -4,6 +4,7 @@
 
 * Set `DD_DATA_PLANE_ENABLED=false` on the `agent` container when the chart resolves Agent Data Plane to off (opt-out, unsupported environment, older Agent, DogStatsD disabled, ...), instead of leaving it unset. Agent images that default `data_plane.enabled` to true would otherwise stop the core Agent's DogStatsD listener with no `agent-data-plane` container in the pod. A `DD_DATA_PLANE_ENABLED` set in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` still wins, and the chart doesn't add its own.
 * Set `DD_DATA_PLANE_ENABLED=false` on the cluster checks runner's `agent` container, which never runs Agent Data Plane, so Agent images that default `data_plane.enabled` to true in Linux containers keep DogStatsD in the runner's core Agent (used by JMXFetch in the `jmx` variant). A `DD_DATA_PLANE_ENABLED` set in `clusterChecksRunner.env` or `clusterChecksRunner.envDict` still wins, and the chart doesn't add its own.
+* Both settings apply only to Agent 7.88.0 and later, the release that defaults `data_plane.enabled` to true in Linux containers, and to images whose version can't be determined (`doNotCheckTag`, a digest, a floating `7` or `latest` tag, or a non-semver tag). Older Agents keep their own false default, because their Agent Data Plane pre-flight mode runs only while that default applies, and an explicit false would turn it off.
 
 ## 3.293.0
 

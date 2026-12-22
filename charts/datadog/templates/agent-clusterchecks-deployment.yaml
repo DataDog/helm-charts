@@ -188,9 +188,9 @@ spec:
             value: "false"
           {{- end }}
           {{- /* The runner never has an agent-data-plane container, so keep DogStatsD in the core Agent (used by
-                 JMXFetch in the jmx variant) whatever the Agent's own data_plane.enabled default is. A value the user
+                 JMXFetch in the jmx variant) on Agents that default data_plane.enabled to true. A value the user
                  sets through clusterChecksRunner.env or envDict wins. */}}
-          {{- if ne (include "clc-runner-sets-env" (dict "root" . "name" "DD_DATA_PLANE_ENABLED")) "true" }}
+          {{- if and (eq (include "agent-may-default-data-plane-on" (dict "image" .Values.clusterChecksRunner.image)) "true") (ne (include "clc-runner-sets-env" (dict "root" . "name" "DD_DATA_PLANE_ENABLED")) "true") }}
           - name: DD_DATA_PLANE_ENABLED
             value: "false"
           {{- end }}

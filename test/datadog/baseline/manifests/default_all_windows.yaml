@@ -1106,8 +1106,6 @@ spec:
               value: "false"
             - name: DD_LOG_LEVEL
               value: INFO
-            - name: DD_DATA_PLANE_ENABLED
-              value: "false"
             - name: DD_DOGSTATSD_PORT
               value: "8125"
             - name: DD_DOGSTATSD_NON_LOCAL_TRAFFIC
