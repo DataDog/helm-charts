@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.291.2
+## 3.291.3
 
 * Stop rendering an empty `allowedFlexVolumes` list in the OpenShift SecurityContextConstraints of the agent. OpenShift drops the empty field from the stored object, so GitOps tools reported the SCC as permanently out of sync. The field had no effect because `flexVolume` is not in the allowed `volumes` list.
+
+## 3.291.2
+
+* Correct the Agent version in the descriptions of `datadog.sbom.containerImage.uncompressedLayersSupport` and `overlayFSDirectScan`: Agent 7.87.0 and later use the `SYS_ADMIN` capability in their in-place scans to find the directories that a later image layer replaced in containerd images. The 3.285.1 entry said Agent 7.88.0.
 
 ## 3.291.1
 
