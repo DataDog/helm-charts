@@ -645,18 +645,18 @@ spec:
             value: "true"
           {{- end }}
           {{- if eq (include "should-enable-gpu-topology" .) "true" }}
-          - name: DD_GPU_TOPOLOGY_ENABLED
+          - name: DD_GPU_SCHEDULERS_TOPOLOGY_ENABLED
             value: "true"
           {{- with .Values.datadog.gpuTopology.assumedTolerations }}
-          - name: DD_GPU_TOPOLOGY_ASSUMED_TOLERATIONS
+          - name: DD_GPU_SCHEDULERS_TOPOLOGY_ASSUMED_TOLERATIONS
             value: {{ toJson . | quote }}
           {{- end }}
           {{- if not (kindIs "invalid" .Values.datadog.gpuTopology.maxDomainsPerLevel) }}
-          - name: DD_GPU_TOPOLOGY_MAX_DOMAINS_PER_LEVEL
+          - name: DD_GPU_SCHEDULERS_TOPOLOGY_MAX_DOMAINS_PER_LEVEL
             value: {{ .Values.datadog.gpuTopology.maxDomainsPerLevel | int | quote }}
           {{- end }}
           {{- with .Values.datadog.gpuTopology.kai.nodePoolLabel }}
-          - name: DD_GPU_TOPOLOGY_KAI_NODE_POOL_LABEL
+          - name: DD_GPU_SCHEDULERS_TOPOLOGY_KAI_NODE_POOL_LABEL
             value: {{ . | quote }}
           {{- end }}
           {{- end }}

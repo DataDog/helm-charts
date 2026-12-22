@@ -10,7 +10,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 )
 
-const gpuTopologyEnvVar = "DD_GPU_TOPOLOGY_ENABLED"
+const gpuTopologyEnvVar = "DD_GPU_SCHEDULERS_TOPOLOGY_ENABLED"
 
 func Test_gpuTopology(t *testing.T) {
 	tests := []struct {
@@ -34,9 +34,9 @@ func Test_gpuTopology(t *testing.T) {
 			wantKueueRBAC: true,
 			wantKAIRBAC:   true,
 			wantEnv: map[string]string{
-				"DD_GPU_TOPOLOGY_ASSUMED_TOLERATIONS":   "",
-				"DD_GPU_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "",
-				"DD_GPU_TOPOLOGY_KAI_NODE_POOL_LABEL":   "",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_ASSUMED_TOLERATIONS":   "",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_KAI_NODE_POOL_LABEL":   "",
 			},
 		},
 		{
@@ -106,9 +106,9 @@ func Test_gpuTopology(t *testing.T) {
 			wantKueueRBAC: true,
 			wantKAIRBAC:   true,
 			wantEnv: map[string]string{
-				"DD_GPU_TOPOLOGY_ASSUMED_TOLERATIONS":   `[{"effect":"NoSchedule","key":"dedicated","operator":"Equal","value":"gpu"}]`,
-				"DD_GPU_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "0",
-				"DD_GPU_TOPOLOGY_KAI_NODE_POOL_LABEL":   "example.com/pool",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_ASSUMED_TOLERATIONS":   `[{"effect":"NoSchedule","key":"dedicated","operator":"Equal","value":"gpu"}]`,
+				"DD_GPU_SCHEDULERS_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "0",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_KAI_NODE_POOL_LABEL":   "example.com/pool",
 			},
 		},
 		{
@@ -122,9 +122,9 @@ func Test_gpuTopology(t *testing.T) {
 				"datadog.gpuTopology.assumedTolerations": `[{"key":"dedicated","operator":"Equal","value":"gpu","effect":"NoSchedule"}]`,
 			},
 			wantEnv: map[string]string{
-				"DD_GPU_TOPOLOGY_ASSUMED_TOLERATIONS":   "",
-				"DD_GPU_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "",
-				"DD_GPU_TOPOLOGY_KAI_NODE_POOL_LABEL":   "",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_ASSUMED_TOLERATIONS":   "",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_MAX_DOMAINS_PER_LEVEL": "",
+				"DD_GPU_SCHEDULERS_TOPOLOGY_KAI_NODE_POOL_LABEL":   "",
 			},
 		},
 	}
