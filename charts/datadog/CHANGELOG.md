@@ -1,8 +1,12 @@
 # Datadog changelog
 
-## 3.292.0
+## 3.293.0
 
 * Add `datadog.gpuTopology.enabled` to send the `gpu.scheduling.topology.*` metrics from the Cluster Agent leader (`gpu_topology` check, requires Cluster Agent 7.88.0+, `datadog.kueue.enabled` or `datadog.kaiScheduler.enabled`, and `datadog.leaderElection`). The metrics show how GPUs are used across the Kueue or KAI Scheduler topology levels. The Cluster Agent is granted `list` and `watch` on the Kueue Topologies (`topologies.kueue.x-k8s.io`) and the KAI Scheduler Topologies (`topologies.kai.scheduler`). `datadog.gpuTopology.assumedTolerations`, `datadog.gpuTopology.maxDomainsPerLevel` and `datadog.gpuTopology.kai.nodePoolLabel` configure the check.
+
+## 3.292.0
+
+* Grant the orchestrator explorer `list` and `watch` on `resource.k8s.io` `deviceclasses`, `resourceclaims` and `resourceslices`, so the Cluster Agent can collect Dynamic Resource Allocation (DRA) resources out of the box. The rule doesn't depend on the KSM core DRA rules, which apply only when KSM core is enabled and can be bound to a different service account.
 
 ## 3.291.2
 
