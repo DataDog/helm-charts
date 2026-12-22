@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.293.1
+
+* Set `DD_DATA_PLANE_ENABLED=false` on the `agent` container when the chart resolves Agent Data Plane to off (opt-out, unsupported environment, older Agent, DogStatsD disabled, ...), instead of leaving it unset. Agent images that default `data_plane.enabled` to true would otherwise stop the core Agent's DogStatsD listener with no `agent-data-plane` container in the pod. A `DD_DATA_PLANE_ENABLED` set in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` still wins, and the chart doesn't add its own.
+
 ## 3.293.0
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.

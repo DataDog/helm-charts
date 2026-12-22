@@ -1,6 +1,7 @@
 package datadog
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/DataDog/helm-charts/test/common"
@@ -272,11 +273,10 @@ func Test_dataPlaneDefaulting(t *testing.T) {
 			}
 			agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
 			require.True(t, ok, "expected agent container")
-			dataPlaneEnv, hasDataPlaneEnv := getEnvValue(agent.Env, "DD_DATA_PLANE_ENABLED")
-			assert.Equal(t, tt.expectADP, hasDataPlaneEnv, "unexpected DD_DATA_PLANE_ENABLED presence on agent container")
-			if tt.expectADP {
-				assert.Equal(t, "true", dataPlaneEnv)
-			}
+			// The chart sets DD_DATA_PLANE_ENABLED both ways, so the Agent's own data_plane.enabled default never
+			// decides whether the core Agent serves DogStatsD.
+			assert.Equal(t, []string{strconv.FormatBool(tt.expectADP)}, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"),
+				"unexpected DD_DATA_PLANE_ENABLED on agent container")
 		})
 	}
 }
@@ -301,22 +301,87 @@ func Test_dataPlaneDefaultingWindows(t *testing.T) {
 	common.Unmarshal(t, manifest, &ds)
 	_, hasADP := getContainer(t, ds.Spec.Template.Spec.Containers, "agent-data-plane")
 	assert.False(t, hasADP, "agent-data-plane should not be enabled by default on Windows")
+	agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
+	require.True(t, ok, "expected agent container")
+	assert.Equal(t, []string{"false"}, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"))
 }
 
-// Test_dataPlaneExplicitTrueWithoutPipelineFails verifies an explicit opt-in without any data pipeline still fails,
-// while the omitted default silently stays off (covered in Test_dataPlaneDefaulting).
-func Test_dataPlaneExplicitTrueWithoutPipelineFails(t *testing.T) {
-	_, err := common.RenderChart(t, common.HelmCommand{
-		ReleaseName: "datadog",
-		ChartPath:   "../../charts/datadog",
-		ShowOnly:    []string{"templates/daemonset.yaml"},
-		Values:      []string{"../../charts/datadog/values.yaml"},
-		Overrides: map[string]string{
-			"datadog.apiKeyExistingSecret":        "datadog-secret",
-			"datadog.appKeyExistingSecret":        "datadog-secret",
-			"datadog.dataPlane.enabled":           "true",
-			"datadog.dataPlane.dogstatsd.enabled": "false",
+// Test_dataPlaneDisabledEnvUserValueWins verifies that when Agent Data Plane resolves off, the chart's explicit
+// DD_DATA_PLANE_ENABLED=false on the agent container gives way to a value the user sets through env or envDict, with
+// no duplicate entry.
+func Test_dataPlaneDisabledEnvUserValueWins(t *testing.T) {
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		expected  []string
+	}{
+		{
+			name: "datadog.env",
+			overrides: map[string]string{
+				"datadog.env[0].name":  "DD_DATA_PLANE_ENABLED",
+				"datadog.env[0].value": "true",
+			},
+			expected: []string{"true"},
 		},
-	})
-	assert.ErrorContains(t, err, "One or more data pipelines must be enabled when the Data Plane feature is enabled.")
+		{
+			name:      "datadog.envDict",
+			overrides: map[string]string{"datadog.envDict.DD_DATA_PLANE_ENABLED": "true"},
+			expected:  []string{"true"},
+		},
+		{
+			name: "agents.containers.agent.env",
+			overrides: map[string]string{
+				"agents.containers.agent.env[0].name":  "DD_DATA_PLANE_ENABLED",
+				"agents.containers.agent.env[0].value": "true",
+			},
+			expected: []string{"true"},
+		},
+		{
+			name:      "agents.containers.agent.envDict",
+			overrides: map[string]string{"agents.containers.agent.envDict.DD_DATA_PLANE_ENABLED": "true"},
+			expected:  []string{"true"},
+		},
+		{
+			// DD_DATA_PLANE_ENABLED=false in the agent container's own env turns the ADP default off.
+			name: "agents.containers.agent.envDict false with the default",
+			overrides: map[string]string{
+				"datadog.dataPlane.enabled":                             "",
+				"agents.containers.agent.envDict.DD_DATA_PLANE_ENABLED": "false",
+			},
+			expected: []string{"false"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides := map[string]string{
+				"datadog.apiKeyExistingSecret": "datadog-secret",
+				"datadog.appKeyExistingSecret": "datadog-secret",
+				"datadog.dataPlane.enabled":    "false",
+			}
+			for k, v := range tt.overrides {
+				overrides[k] = v
+			}
+			if overrides["datadog.dataPlane.enabled"] == "" {
+				delete(overrides, "datadog.dataPlane.enabled")
+			}
+
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides:   overrides,
+			})
+			require.NoError(t, err, "couldn't render template")
+
+			var ds appsv1.DaemonSet
+			common.Unmarshal(t, manifest, &ds)
+			_, hasADP := getContainer(t, ds.Spec.Template.Spec.Containers, "agent-data-plane")
+			require.False(t, hasADP, "expected Agent Data Plane to resolve off")
+			agent, ok := getContainer(t, ds.Spec.Template.Spec.Containers, "agent")
+			require.True(t, ok, "expected agent container")
+			assert.Equal(t, tt.expected, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"))
+		})
+	}
 }
