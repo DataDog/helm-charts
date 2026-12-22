@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.292.0
+
+* Grant the orchestrator explorer `list` and `watch` on `resource.k8s.io` `deviceclasses`, `resourceclaims` and `resourceslices`, so the Cluster Agent can collect Dynamic Resource Allocation (DRA) resources out of the box. The rule doesn't depend on the KSM core DRA rules, which apply only when KSM core is enabled and can be bound to a different service account.
+
 ## 3.291.2
 
 * Correct the Agent version in the descriptions of `datadog.sbom.containerImage.uncompressedLayersSupport` and `overlayFSDirectScan`: Agent 7.87.0 and later use the `SYS_ADMIN` capability in their in-place scans to find the directories that a later image layer replaced in containerd images. The 3.285.1 entry said Agent 7.88.0.

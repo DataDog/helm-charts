@@ -1790,6 +1790,15 @@ rules:
     verbs:
       - list
       - watch
+  - apiGroups:
+      - resource.k8s.io
+    resources:
+      - deviceclasses
+      - resourceclaims
+      - resourceslices
+    verbs:
+      - list
+      - watch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
