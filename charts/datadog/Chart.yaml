@@ -1,7 +1,7 @@
 ---
 apiVersion: v1
 name: datadog
-version: 3.291.3
+version: 3.292.1
 appVersion: "7"
 description: Datadog Agent
 keywords:
