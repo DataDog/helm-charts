@@ -260,6 +260,24 @@ datadog.envDict, agents.containers.agent.env or agents.containers.agent.envDict.
 {{- $found -}}
 {{- end -}}
 
+{{/*
+Return true if the user sets the env var .name on the cluster checks runner's agent container through
+clusterChecksRunner.env or clusterChecksRunner.envDict (datadog.env and datadog.envDict don't reach it).
+*/}}
+{{- define "clc-runner-sets-env" -}}
+{{- $values := .root.Values -}}
+{{- $found := false -}}
+{{- range (default list $values.clusterChecksRunner.env) -}}
+{{- if eq (default "" .name) $.name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey (default dict $values.clusterChecksRunner.envDict) .name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- $found -}}
+{{- end -}}
+
 {{- define "check-dca-version" -}}
 {{- if not .Values.clusterAgent.image.doNotCheckTag -}}
 {{- $version := include "get-cluster-agent-version" . -}}

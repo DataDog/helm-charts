@@ -385,3 +385,77 @@ func Test_dataPlaneDisabledEnvUserValueWins(t *testing.T) {
 		})
 	}
 }
+
+// Test_dataPlaneDisabledOnClusterChecksRunner verifies the cluster checks runner's agent container, which never has an
+// agent-data-plane container, gets DD_DATA_PLANE_ENABLED=false so its core Agent keeps DogStatsD (used by JMXFetch in
+// the jmx variant) whatever the Agent's own default is, unless the user sets it through clusterChecksRunner.env or
+// envDict. datadog.env doesn't reach the runner.
+func Test_dataPlaneDisabledOnClusterChecksRunner(t *testing.T) {
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		expected  []string
+	}{
+		{
+			name:      "default",
+			overrides: map[string]string{},
+			expected:  []string{"false"},
+		},
+		{
+			name:      "jmx variant",
+			overrides: map[string]string{"clusterChecksRunner.image.tagSuffix": "jmx"},
+			expected:  []string{"false"},
+		},
+		{
+			name:      "explicit datadog.dataPlane.enabled true on the node Agent",
+			overrides: map[string]string{"datadog.dataPlane.enabled": "true"},
+			expected:  []string{"false"},
+		},
+		{
+			name:      "datadog.envDict doesn't reach the runner",
+			overrides: map[string]string{"datadog.envDict.DD_DATA_PLANE_ENABLED": "true"},
+			expected:  []string{"false"},
+		},
+		{
+			name: "clusterChecksRunner.env",
+			overrides: map[string]string{
+				"clusterChecksRunner.env[0].name":  "DD_DATA_PLANE_ENABLED",
+				"clusterChecksRunner.env[0].value": "true",
+			},
+			expected: []string{"true"},
+		},
+		{
+			name:      "clusterChecksRunner.envDict",
+			overrides: map[string]string{"clusterChecksRunner.envDict.DD_DATA_PLANE_ENABLED": "true"},
+			expected:  []string{"true"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides := map[string]string{
+				"datadog.apiKeyExistingSecret": "datadog-secret",
+				"datadog.appKeyExistingSecret": "datadog-secret",
+				"clusterChecksRunner.enabled":  "true",
+			}
+			for k, v := range tt.overrides {
+				overrides[k] = v
+			}
+
+			manifest, err := common.RenderChart(t, common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/agent-clusterchecks-deployment.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides:   overrides,
+			})
+			require.NoError(t, err, "couldn't render template")
+
+			var deployment appsv1.Deployment
+			common.Unmarshal(t, manifest, &deployment)
+			agent, ok := getContainer(t, deployment.Spec.Template.Spec.Containers, "agent")
+			require.True(t, ok, "expected agent container")
+			assert.Equal(t, tt.expected, envValues(agent.Env, "DD_DATA_PLANE_ENABLED"))
+		})
+	}
+}
