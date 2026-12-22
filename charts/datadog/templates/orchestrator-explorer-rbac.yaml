@@ -246,6 +246,15 @@ rules:
   verbs:
   - list
   - watch
+- apiGroups:
+  - resource.k8s.io
+  resources:
+  - deviceclasses
+  - resourceclaims
+  - resourceslices
+  verbs:
+  - list
+  - watch
 {{- if .Values.datadog.orchestratorExplorer.networkCRDs.enabled }}
 # Service mesh and ingress controller CRDs for internet-reachability analysis
 - apiGroups:
