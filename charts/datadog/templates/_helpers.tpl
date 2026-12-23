@@ -500,6 +500,19 @@ false
 {{- end -}}
 
 {{/*
+Return true if the Cluster Agent gpu_topology check should run: datadog.gpuTopology.enabled,
+Kueue or KAI Scheduler support in the Cluster Agent, leader election (only the leader reports)
+and Cluster Agent 7.88.0 or newer.
+*/}}
+{{- define "should-enable-gpu-topology" -}}
+{{- if and .Values.datadog.gpuTopology.enabled (or (eq (include "should-enable-kueue" .) "true") (eq (include "should-enable-kai-scheduler" .) "true")) .Values.datadog.leaderElection (or .Values.clusterAgent.image.doNotCheckTag (semverCompare ">=7.88.0-0" (include "get-cluster-agent-version" .))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return true if the Kueue check should be configured. It is scheduled by the Cluster Agent as an
 endpoints check on the node Agents, so it requires cluster checks and Agent 7.82.0 or newer.
 */}}

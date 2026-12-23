@@ -1286,6 +1286,33 @@ datadog:
     valuesAsTags: {}
       #   <HELM_VALUE>: <LABEL_NAME>
 
+  gpuTopology:
+    # datadog.gpuTopology.enabled -- Send the `gpu.scheduling.topology.*` metrics from the Cluster Agent leader: how GPUs are used across the Kueue or KAI Scheduler topology levels (Requires Cluster Agent 7.88.0+, datadog.kueue.enabled or datadog.kaiScheduler.enabled, and datadog.leaderElection).
+    # It grants the Cluster Agent `list` and `watch` on the Kueue Topologies (with datadog.kueue.enabled) and the
+    # KAI Scheduler Topologies (with datadog.kaiScheduler.enabled). Ignored, with a notice, if a requirement is not met.
+    enabled: false
+
+    # datadog.gpuTopology.assumedTolerations -- Tolerations that every workload is assumed to have, in the Kubernetes toleration format.
+    # With Kueue they add to the ResourceFlavor tolerations. With the KAI Scheduler, list the taints that the
+    # KAI jobs of a node pool tolerate (e.g. a `dedicated=gpu:NoSchedule` pool taint), otherwise those nodes
+    # are reported as `node_state:tainted` and their domains as `unusable`. With the KAI Scheduler, a `NoSchedule`
+    # taint whose key is the GPU resource (e.g. `nvidia.com/gpu`) is tolerated, as Kubernetes' ExtendedResourceToleration
+    # does. Kueue doesn't apply it: with Kueue, the ResourceFlavor or this list must tolerate it, like any `NoExecute` taint.
+    assumedTolerations: []
+    #   - key: dedicated
+    #     operator: Equal
+    #     value: gpu
+    #     effect: NoSchedule
+
+    # datadog.gpuTopology.maxDomainsPerLevel -- (int) Maximum number of domains of one topology level that get the per-domain `gpu.scheduling.topology.domain.gpus` series. 0 disables these series
+    # @default -- `nil` (Agent default: `500`)
+    maxDomainsPerLevel:
+
+    kai:
+      # datadog.gpuTopology.kai.nodePoolLabel -- Node label key that assigns nodes to KAI Scheduler node pools (KAI's `nodePoolLabelKey`). Nodes without it are in the default pool
+      # @default -- `""` (Agent default: `kai.scheduler/node-pool`)
+      nodePoolLabel: ""
+
   kaiScheduler:
     # datadog.kaiScheduler.enabled -- Enable KAI Scheduler PodGroup collection in the Cluster Agent, to tag pods with their KAI workload and queue (Requires Agent and Cluster Agent 7.86.0+)
     # With datadog.gpuMonitoring.enabled, it also maps KAI fractional GPUs to the containers using them.

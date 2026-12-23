@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.294.0
+
+* Add `datadog.gpuTopology.enabled` to send the `gpu.scheduling.topology.*` metrics from the Cluster Agent leader (`gpu_topology` check, requires Cluster Agent 7.88.0+, `datadog.kueue.enabled` or `datadog.kaiScheduler.enabled`, and `datadog.leaderElection`). The metrics show how GPUs are used across the Kueue or KAI Scheduler topology levels. The Cluster Agent is granted `list` and `watch` on the Kueue Topologies (`topologies.kueue.x-k8s.io`) and the KAI Scheduler Topologies (`topologies.kai.scheduler`). `datadog.gpuTopology.assumedTolerations`, `datadog.gpuTopology.maxDomainsPerLevel` and `datadog.gpuTopology.kai.nodePoolLabel` configure the check.
+
 ## 3.293.0
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.
