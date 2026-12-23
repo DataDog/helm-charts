@@ -220,12 +220,15 @@ Return "true" or "false" for DD_STATE_POLLING_ENABLED. Unset defaults to "true".
 {{- end -}}
 
 {{/*
-Return "true" if .Values.env already sets DD_STATE_POLLING_ENABLED.
+Return "true" if the user sets the given environment variable in .Values.env or .Values.envDict.
+Usage: include "user-env-sets" (list . "DD_STATE_POLLING_ENABLED")
 */}}
-{{- define "env-sets-state-polling" -}}
-{{- $found := false -}}
-{{- range .Values.env -}}
-{{- if eq .name "DD_STATE_POLLING_ENABLED" -}}
+{{- define "user-env-sets" -}}
+{{- $ctx := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $found := hasKey (default dict $ctx.Values.envDict) $name -}}
+{{- range $ctx.Values.env -}}
+{{- if eq .name $name -}}
 {{- $found = true -}}
 {{- end -}}
 {{- end -}}

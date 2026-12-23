@@ -38,6 +38,13 @@ dd_url:  # <DATADOG_API_ENDPOINT>
 # env -- Define any environment variables to be passed to the operator.
 env: []
 
+# envDict -- Set environment variables for the operator defined in a dict. A value is either a string or a map
+# rendered as-is next to the variable name (for example `{valueFrom: {fieldRef: {fieldPath: status.hostIP}}}`).
+# Dicts merge across values files, unlike `env`. Rendered after `env`, in alphabetical key order. Names are not
+# deduplicated: a name also set in `env` or by the chart appears twice in the container spec, and the later
+# entry (`envDict`) wins at runtime.
+envDict: {}
+
 # appKeyExistingSecret -- Use existing Secret which stores APP key instead of creating a new one
 
 ## If set, this parameter takes precedence over "appKey".

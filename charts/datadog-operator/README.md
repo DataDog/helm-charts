@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.35.0-dev.2](https://img.shields.io/badge/Version-2.35.0--dev.2-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
+![Version: 2.35.0-dev.3](https://img.shields.io/badge/Version-2.35.0--dev.3-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
 
 ## Values
 
@@ -43,6 +43,7 @@
 | deployment.annotations | object | `{}` | Allows setting additional annotations for the deployment resource |
 | dnsConfig | object | `{}` | Specify DNS configuration options for Datadog Operator PODs |
 | env | list | `[]` | Define any environment variables to be passed to the operator. |
+| envDict | object | `{}` | Set environment variables for the operator defined in a dict. A value is either a string or a map rendered as-is next to the variable name (for example `{valueFrom: {fieldRef: {fieldPath: status.hostIP}}}`). Dicts merge across values files, unlike `env`. Rendered after `env`, in alphabetical key order. Names are not deduplicated: a name also set in `env` or by the chart appears twice in the container spec, and the later entry (`envDict`) wins at runtime. |
 | fullnameOverride | string | `""` |  |
 | image.doNotCheckTag | bool | `false` | Permit skipping operator image tag compatibility with the chart. |
 | image.pullPolicy | string | `"IfNotPresent"` | Define the pullPolicy for Datadog Operator image |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.3
+
+* [datadog-operator] Add envDict ([#3190](https://github.com/DataDog/helm-charts/pull/3190)).
+
 ## 2.35.0-dev.2
 
 * [datadog-operator] Render image.repository with tpl ([#3189](https://github.com/DataDog/helm-charts/pull/3189)).
