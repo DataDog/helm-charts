@@ -178,9 +178,19 @@ Return the appropriate apiVersion for PodDisruptionBudget policy APIs.
 
 {{/*
 Check operator image tag version.
+The optional (undocumented) `image.version` value, rendered with tpl, takes precedence: it lets a parent chart
+using non-semver image tags (for example mirrored or internal builds) provide the Operator version used by the
+compatibility checks. When it is unset or renders empty, the image tag (or the chart appVersion with
+doNotCheckTag) is used as before.
 */}}
 {{- define "check-image-tag" -}}
-{{- if not .Values.image.doNotCheckTag -}}
+{{- $version := "" -}}
+{{- with (.Values.image).version -}}
+{{- $version = tpl (toString .) $ | trim -}}
+{{- end -}}
+{{- if $version -}}
+{{- $version -}}
+{{- else if not .Values.image.doNotCheckTag -}}
 {{- $tag := .Values.image.tag -}}
 {{- $parts := split "@" $tag -}}
 {{- index $parts "_0"}}

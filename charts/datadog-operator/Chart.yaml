@@ -1,6 +1,6 @@
 apiVersion: v2
 name: datadog-operator
-version: 2.35.0-dev.5
+version: 2.35.0-dev.6
 appVersion: 1.34.0-rc.1
 description: Datadog Operator
 keywords:

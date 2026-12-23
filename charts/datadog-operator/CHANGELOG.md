@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.6
+
+* [datadog-operator] Support an optional image.version for version checks ([#3193](https://github.com/DataDog/helm-charts/pull/3193)).
+
 ## 2.35.0-dev.5
 
 * [datadog-operator] Add podDisruptionBudget.enabled ([#3192](https://github.com/DataDog/helm-charts/pull/3192)).
