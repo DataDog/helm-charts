@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.27.1
+
+* Render `persistence.accessModes` as a YAML list in the StatefulSet `volumeClaimTemplates`, so more than one access mode is accepted.
+
 ## 2.27.0
 
 * Official image `2.27.0`
