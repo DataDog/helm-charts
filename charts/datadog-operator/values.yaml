@@ -44,7 +44,7 @@ env: []
 appKeyExistingSecret:  # <DATADOG_APP_KEY_SECRET>
 
 image:
-  # image.repository -- Repository to use for Datadog Operator image
+  # image.repository -- Repository to use for Datadog Operator image. Rendered with `tpl`, so it can reference other values (for example `"{{ .Values.global.registry }}/operator"` when used as a subchart)
   repository: registry.datadoghq.com/operator
   # image.tag -- Define the Datadog Operator version to use
   tag: 1.34.0-rc.1

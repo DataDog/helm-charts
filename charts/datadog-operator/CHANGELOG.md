@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.2
+
+* [datadog-operator] Render image.repository with tpl ([#3189](https://github.com/DataDog/helm-charts/pull/3189)).
+
 ## 2.35.0-dev.1
 
 * Update Datadog Operator chart for 1.34.0-rc.1.

@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.35.0-dev.1](https://img.shields.io/badge/Version-2.35.0--dev.1-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
+![Version: 2.35.0-dev.2](https://img.shields.io/badge/Version-2.35.0--dev.2-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
 
 ## Values
 
@@ -46,7 +46,7 @@
 | fullnameOverride | string | `""` |  |
 | image.doNotCheckTag | bool | `false` | Permit skipping operator image tag compatibility with the chart. |
 | image.pullPolicy | string | `"IfNotPresent"` | Define the pullPolicy for Datadog Operator image |
-| image.repository | string | `"registry.datadoghq.com/operator"` | Repository to use for Datadog Operator image |
+| image.repository | string | `"registry.datadoghq.com/operator"` | Repository to use for Datadog Operator image. Rendered with `tpl`, so it can reference other values (for example `"{{ .Values.global.registry }}/operator"` when used as a subchart) |
 | image.tag | string | `"1.34.0-rc.1"` | Define the Datadog Operator version to use |
 | imagePullSecrets | list | `[]` | Datadog Operator repository pullSecret (ex: specify docker registry credentials) |
 | installCRDs | bool | `true` | Set to true to deploy the Datadog's CRDs |
