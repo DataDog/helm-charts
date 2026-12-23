@@ -42,6 +42,16 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- include "datadog-operator.commonLabels" . }}
+{{- end -}}
+
+{{/*
+User-defined labels added to every resource. Values are rendered with tpl.
+*/}}
+{{- define "datadog-operator.commonLabels" -}}
+{{- with .Values.commonLabels }}
+{{ tpl (toYaml .) $ }}
+{{- end }}
 {{- end -}}
 
 {{/*
