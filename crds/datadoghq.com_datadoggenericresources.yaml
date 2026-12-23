@@ -58,6 +58,13 @@ spec:
             spec:
               description: DatadogGenericResourceSpec defines the desired state of DatadogGenericResource
               properties:
+                id:
+                  description: |-
+                    The ID of an existing Datadog resource to adopt instead of creating a new one.
+                    Not supported for software_catalog_entity.
+                  maxLength: 128
+                  minLength: 1
+                  type: string
                 jsonSpec:
                   description: JsonSpec is the specification of the API object
                   minLength: 1
