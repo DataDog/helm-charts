@@ -1,5 +1,12 @@
 # Datadog changelog
 
+## 3.293.1
+
+* Set `DD_DATA_PLANE_ENABLED=false` on the `agent` container when the chart resolves Agent Data Plane to off (opt-out, unsupported environment, older Agent, DogStatsD disabled, ...), instead of leaving it unset. Agent images that default `data_plane.enabled` to true would otherwise stop the core Agent's DogStatsD listener with no `agent-data-plane` container in the pod. A `DD_DATA_PLANE_ENABLED` set in `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` still wins, and the chart doesn't add its own.
+* Set `DD_DATA_PLANE_ENABLED=false` on the cluster checks runner's `agent` container, which never runs Agent Data Plane, so Agent images that default `data_plane.enabled` to true in Linux containers keep DogStatsD in the runner's core Agent (used by JMXFetch in the `jmx` variant). A `DD_DATA_PLANE_ENABLED` set in `clusterChecksRunner.env` or `clusterChecksRunner.envDict` still wins, and the chart doesn't add its own.
+* Both settings apply to every Agent version. On those pods, they also turn off the Agent's Agent Data Plane pre-flight mode, which runs only while `data_plane.enabled` is false by default. This is intended, as pre-flight mode is being removed.
+* The chart's explicit `DD_DATA_PLANE_ENABLED=false` is a container `env` entry, so it overrides `DD_DATA_PLANE_ENABLED` from `envFrom` (`datadog.envFrom`, `agents.containers.agent.envFrom` or `clusterChecksRunner.envFrom`) and `data_plane.enabled` in the `datadog.yaml` from `agents.customAgentConfig` (with `agents.useConfigMap`). Set `DD_DATA_PLANE_ENABLED` in `env` or `envDict` instead to replace it.
+
 ## 3.293.0
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.
