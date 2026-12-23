@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.294.0
+
+* Report the Fleet Automation gateway topology in the DaemonSet + Gateway setup (`otelAgentGateway.enabled`): set `DD_OTELCOLLECTOR_GATEWAY_DESTINATION` on the OTel Agent DaemonSet and `DD_OTELCOLLECTOR_GATEWAY_SERVICE` on the OTel Agent Gateway, both to the Gateway Service as `<namespace>/<release>-otel-agent-gateway`. With Agent 7.88.0 and later, the DDOT converter sets them as `gateway_destination` and `gateway_service` on the `datadog` extension, including the one declared in the Gateway's default or custom `otelAgentGateway.config`, unless that extension sets them already. Fleet Automation joins collectors on these values within a cluster, so also set `datadog.clusterName`: the converter reports it as `k8s.cluster.name`. Older Agent images ignore these settings. To report a different Service, for example when the DaemonSet's exporters send to your own Service in front of the Gateway, override the variables with `agents.containers.otelAgent.env` and `otelAgentGateway.containers.otelAgent.env`.
+
 ## 3.293.0
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.

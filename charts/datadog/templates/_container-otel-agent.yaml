@@ -106,6 +106,9 @@
     # Daemonset in Gateway setup: the converter adds cumulativetodelta to metrics pipelines exporting to the Gateway.
     - name: DD_OTELCOLLECTOR_GATEWAY_DAEMONSET
       value: "true"
+    # Fleet Automation gateway topology: the Gateway Service this DaemonSet forwards telemetry to.
+    - name: DD_OTELCOLLECTOR_GATEWAY_DESTINATION
+      value: {{ include "otel-agent-gateway.topologyService" . | quote }}
     {{- end }}
     {{- include "fips-envvar" . | nindent 4 }}
     - name: DD_LOG_LEVEL
