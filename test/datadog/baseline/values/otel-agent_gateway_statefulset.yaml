@@ -13,6 +13,10 @@ otelAgentGateway:
   enabled: true
   controller:
     type: StatefulSet
+  service:
+    type: LoadBalancer
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-scheme: internal
   autoscaling:
     enabled: true
     minReplicas: 2
