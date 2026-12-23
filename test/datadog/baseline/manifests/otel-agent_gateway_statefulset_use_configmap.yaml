@@ -5,7 +5,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 ---
@@ -509,7 +509,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
 rules:
   - nonResourceURLs:
@@ -708,6 +708,7 @@ rules:
       - horizontalpodautoscalers
     verbs:
       - list
+      - patch
       - watch
   - apiGroups:
       - autoscaling.k8s.io
@@ -720,8 +721,17 @@ rules:
       - batch
     resources:
       - cronjobs
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
+  - apiGroups:
+      - batch
+    resources:
       - jobs
     verbs:
+      - delete
       - get
       - list
       - watch
@@ -814,7 +824,6 @@ rules:
       - datadoghq.com
     resources:
       - datadoginstrumentations
-      - watermarkpodautoscalers
     verbs:
       - get
       - list
@@ -845,6 +854,15 @@ rules:
       - datadogpodautoscalers/status
     verbs:
       - '*'
+  - apiGroups:
+      - datadoghq.com
+    resources:
+      - watermarkpodautoscalers
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
   - apiGroups:
       - discovery.k8s.io
     resources:
@@ -1105,6 +1123,22 @@ rules:
       - list
       - patch
       - update
+      - watch
+  - apiGroups:
+      - resource.k8s.io
+    resources:
+      - devicetaintrules
+      - resourceclaims
+      - resourceslices
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - scheduling.run.ai
+    resources:
+      - podgroups
+    verbs:
+      - list
       - watch
   - apiGroups:
       - security.openshift.io
@@ -2156,6 +2190,10 @@ spec:
               value: "5009"
             - name: DD_AGENT_IPC_CONFIG_REFRESH_INTERVAL
               value: "60"
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: DD_OTELCOLLECTOR_ENABLED
               value: "true"
             - name: DD_OTEL_STANDALONE
@@ -2435,7 +2473,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 spec:
@@ -2496,7 +2534,9 @@ spec:
               value: helm
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
               value: "true"
-          image: registry.datadoghq.com/operator:1.32.0
+            - name: DD_STATE_POLLING_ENABLED
+              value: "true"
+          image: registry.datadoghq.com/operator:1.33.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:

@@ -1,8 +1,63 @@
 # Datadog changelog
 
+## 3.294.0
+
+* Report the Fleet Automation gateway topology in the DaemonSet + Gateway setup (`otelAgentGateway.enabled`): set `DD_OTELCOLLECTOR_GATEWAY_DESTINATION` on the OTel Agent DaemonSet and `DD_OTELCOLLECTOR_GATEWAY_SERVICE` on the OTel Agent Gateway, both to the Gateway Service as `<namespace>/<release>-otel-agent-gateway`. With Agent 7.88.0 and later, the DDOT converter sets them as `gateway_destination` and `gateway_service` on the `datadog` extension, including the one declared in the Gateway's default or custom `otelAgentGateway.config`, unless that extension sets them already. Fleet Automation joins collectors on these values within a cluster, so also set `datadog.clusterName`: the converter reports it as `k8s.cluster.name`. Older Agent images ignore these settings. To report a different Service, for example when the DaemonSet's exporters send to your own Service in front of the Gateway, override the variables with `agents.containers.otelAgent.env` and `otelAgentGateway.containers.otelAgent.env`.
+
+## 3.293.0
+
+* Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.
+
+## 3.292.0
+
+* Grant the orchestrator explorer `list` and `watch` on `resource.k8s.io` `deviceclasses`, `resourceclaims` and `resourceslices`, so the Cluster Agent can collect Dynamic Resource Allocation (DRA) resources out of the box. The rule doesn't depend on the KSM core DRA rules, which apply only when KSM core is enabled and can be bound to a different service account.
+
+## 3.291.2
+
+* Correct the Agent version in the descriptions of `datadog.sbom.containerImage.uncompressedLayersSupport` and `overlayFSDirectScan`: Agent 7.87.0 and later use the `SYS_ADMIN` capability in their in-place scans to find the directories that a later image layer replaced in containerd images. The 3.285.1 entry said Agent 7.88.0.
+
+## 3.291.1
+
+* Split the Agent Data Plane default into named steps (`data-plane-default-allowed` and `data-plane-has-active-pipeline`), mirroring how the Datadog Operator now resolves its Data Plane default. No change in behavior.
+
+## 3.291.0
+
+* Bump Datadog Operator chart dependency to 2.34.0.
+* Bump Datadog CRD chart dependency to 2.27.0.
+* Bump Operator image tag to 1.33.0.
+
+## 3.290.0
+
+* Add `datadog.gpuMonitoring.driverEvents.enabled` (default `false`, requiring Agent 7.85.0+, `datadog.gpuMonitoring.enabled` and `datadog.gpuMonitoring.privilegedMode`) to collect GPU driver events, such as NVIDIA XID errors and NVLink faults, from the kernel log. It sets `DD_GPU_MONITORING_DRIVER_EVENTS_ENABLED` on the Agent and system-probe containers, mounts the host's `/dev/kmsg` read-only into the system-probe container and adds the `SYSLOG` capability to it. The capability is added to the defaults, so a custom `agents.containers.systemProbe.securityContext` doesn't need to list it. On nodes with `kernel.dmesg_restrict=1`, opening `/dev/kmsg` needs `CAP_SYSLOG`. Linux 6.8 and earlier also accepted `CAP_SYS_ADMIN`, with a deprecation warning, but newer kernels such as 6.11 don't. The setting is ignored on GKE Autopilot and GDC.
+
+## 3.289.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.3 ([#3184](https://github.com/DataDog/helm-charts/pull/3184)).
+
+## 3.289.0
+
+* Add the `K8S_NODE_NAME` environment variable, from `spec.nodeName`, to the DaemonSet `otel-agent` container, as the OpenTelemetry Helm charts do. OpenTelemetry Collector components that only watch the objects of their node, such as the `k8s_attributes` processor with `filter.node_from_env_var: K8S_NODE_NAME`, then work without extra values. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.otelAgent.env`, or `agents.containers.otelAgent.envDict` already defines `K8S_NODE_NAME`, nor on GKE Autopilot and GDC (`providers.gke.autopilot`, `providers.gke.gdc`), whose WorkloadAllowlist doesn't permit it yet.
+
+## 3.288.0
+
+* Add `datadog.workloadIdentity` to authenticate the node Agent, Cluster Agent, and Cluster Checks Runners with a projected Kubernetes service account token (Workload Identity Federation, audience `datadog/<orgUUID>`). Requires `datadog.apiKey` or `datadog.apiKeyExistingSecret`: the Agents keep `DD_API_KEY` and use it until their first token exchange succeeds, so a misconfigured issuer or mapping doesn't stop data during the rollout; NOTES show how to check that workload identity is active. Requires Agent, Cluster Agent, and Cluster Checks Runner 7.88.0+ and Linux nodes; not yet supported on GKE Autopilot or GDC, or with the OTel collector or gateway.
+
+## 3.287.1
+
+* Bump default Agent, Cluster Agent, and Cluster Checks Runner to 7.86.2 ([#3176](https://github.com/DataDog/helm-charts/pull/3176)).
+
 ## 3.287.0
 
-* Report the Fleet Automation gateway topology in the DaemonSet + Gateway setup (`otelAgentGateway.enabled`): set `DD_OTELCOLLECTOR_GATEWAY_DESTINATION` on the OTel Agent DaemonSet and `DD_OTELCOLLECTOR_GATEWAY_SERVICE` on the OTel Agent Gateway, both to the Gateway Service as `<namespace>/<release>-otel-agent-gateway`. Fleet Automation joins collectors on these values to draw the DaemonSet → Gateway graph. Requires an Agent release with DataDog/datadog-agent#63066; older images ignore these settings. To report a different Service, for example when the DaemonSet's exporters send to your own Service in front of the Gateway, override the variables with `agents.containers.otelAgent.env` and `otelAgentGateway.containers.otelAgent.env`.
+* Scan the host root for host SBOMs, as the Datadog Operator does. With `datadog.sbom.host.enabled`, the Agent container mounts the host's `/` at `/host/root`, read-only, and sets `HOST_ROOT` to it, in place of the host's `/var/lib/apk`, `/var/lib/dpkg` and `/var/lib/rpm`. Host SBOMs of Alpine, Wolfi and Chainguard OS nodes listed no package, and from Agent 7.88.0 their host scans fail. Host SBOMs now also identify Debian and give its packages purls, report Ubuntu Pro ESM, and with the languages analyzers cover the whole host.
+* The Agent container can read every host file, and an autodiscovery log configuration, such as a pod annotation with `type: file`, can tail any of them. On Kubernetes 1.34 and later with `datadog.hostVolumeMountPropagation` set to `None`, the chart sets `recursiveReadOnly: IfPossible`, which takes effect with containerd 2.0 or CRI-O 1.30 and Linux 5.12. The chart starts at 1.34 because a 1.30 kubelet fails the pod on it when the runtime supports it, and the version skew policy allows 1.30 kubelets in clusters up to 1.33. Elsewhere only the top of the mount is read-only, and the host's `/proc`, `/sys`, `/run` and the other filesystems mounted under `/` stay writable through `/host/root`. With propagation `None`, the Agent container holds every host mount present when it starts, CSI volumes included, until it restarts. `HostToContainer` releases them as the host unmounts them, at the cost of `recursiveReadOnly`.
+* With host SBOM on, the host scan and container image scans read the host through `/host/root`, and an absolute symbolic link there leads out of it. On nodes where `/var`, `/var/lib`, or the storage of containerd, Docker or CRI-O is such a link, as to another disk, image scans fail and host SBOMs miss the packages behind it. From Agent 7.88.0, such host scans fail too.
+* With host SBOM and NVIDIA GPU monitoring on GKE COS, the chart sets `DD_GPU_NVML_LIB_PATH` to the NVIDIA library it mounts, unless `datadog.env`, `datadog.envDict`, `agents.containers.agent.env` or `agents.containers.agent.envDict` set it. It overrides a value from `envFrom` or from `gpu.nvml_lib_path` in `agents.customAgentConfig`.
+* Values that mount `/host/root` in the Agent containers through `agents.volumeMounts`, or define a `hostroot` volume through `agents.volumes`, keep theirs, and a `hostroot` volume must hold the host's `/`.
+* Before upgrading, allow the `/` hostPath in admission policies that allow-list hostPaths, such as Gatekeeper or Kyverno ones: otherwise they reject the new Agent pods, and nodes are left without an Agent as the DaemonSet rolls out, or they reject the DaemonSet and fail the upgrade. Releases that run CWS, USM, GPU monitoring or compliance have the volume already.
+
+## 3.286.1
+
+* Update `fips.image.tag` to `1.1.36` fixing CVEs and updating packages.
 
 ## 3.286.0
 
