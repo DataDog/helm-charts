@@ -1,0 +1,6 @@
+apiKey: test-api-key
+appKey: test-app-key
+replicaCount: 2
+commonLabels:
+  team: my-team
+  image_tag: "{{ .Values.image.tag }}"

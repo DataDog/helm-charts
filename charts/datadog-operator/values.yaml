@@ -59,6 +59,8 @@ image:
   pullPolicy: IfNotPresent
   # image.doNotCheckTag -- Permit skipping operator image tag compatibility with the chart.
   doNotCheckTag: false
+# commonLabels -- Labels to apply to all resources (rendered with tpl, so values can reference other values)
+commonLabels: {}
 # imagePullSecrets -- Datadog Operator repository pullSecret (ex: specify docker registry credentials)
 imagePullSecrets: []
 # nameOverride -- Override name of app

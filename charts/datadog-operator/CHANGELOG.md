@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.4
+
+* [datadog-operator] Add commonLabels ([#3191](https://github.com/DataDog/helm-charts/pull/3191)).
+
 ## 2.35.0-dev.3
 
 * [datadog-operator] Add envDict ([#3190](https://github.com/DataDog/helm-charts/pull/3190)).
