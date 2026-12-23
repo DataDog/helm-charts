@@ -47,6 +47,10 @@ download_crd() {
     # Add keepCrds and crds.annotations
     sed -i.bak 's/^  annotations:$/  annotations:\n    {{- if .Values.keepCrds }}\n    helm.sh\/resource-policy: keep\n    {{- end }}\n    {{- with .Values.crds.annotations }}\n    {{- toYaml . | nindent 4 }}\n    {{- end }}/' "$path"
     rm -f "$path.bak"
+
+    # Add crds.labels
+    sed -i.bak "s/^    app.kubernetes.io\/instance: '{{ .Release.Name }}'$/&\n    {{- with .Values.crds.labels }}\n    {{- tpl (toYaml .) \$ | nindent 4 }}\n    {{- end }}/" "$path"
+    rm -f "$path.bak"
 }
 
 mkdir -p "$ROOT/crds"
