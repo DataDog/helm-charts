@@ -1,0 +1,5 @@
+global:
+  registry: registry.example.com/mirror
+image:
+  repository: "{{ .Values.global.registry }}/operator"
+  tag: 1.33.0

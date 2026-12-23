@@ -17,6 +17,9 @@ metadata:
     app.kubernetes.io/managed-by: '{{ .Release.Service }}'
     app.kubernetes.io/name: '{{ include "datadog-crds.name" . }}'
     app.kubernetes.io/instance: '{{ .Release.Name }}'
+    {{- with .Values.crds.labels }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
 spec:
   group: datadoghq.com
   names:
@@ -483,6 +486,11 @@ spec:
                   additionalProperties:
                     type: string
                   type: object
+                args:
+                  items:
+                    type: string
+                  type: array
+                  x-kubernetes-list-type: atomic
                 autoscaling:
                   properties:
                     behavior:
@@ -2163,6 +2171,12 @@ spec:
                   type: object
                 service:
                   properties:
+                    trafficDistribution:
+                      enum:
+                        - PreferClose
+                        - PreferSameZone
+                        - PreferSameNode
+                      type: string
                     type:
                       default: ClusterIP
                       enum:

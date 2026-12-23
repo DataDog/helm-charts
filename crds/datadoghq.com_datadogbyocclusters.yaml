@@ -492,6 +492,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         autoscaling:
                           properties:
                             behavior:
@@ -2074,6 +2079,22 @@ spec:
                                   type: string
                               type: object
                           type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
+                          type: object
                         startupProbe:
                           properties:
                             exec:
@@ -3562,6 +3583,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         env:
                           items:
                             properties:
@@ -4798,6 +4824,22 @@ spec:
                                 runAsUserName:
                                   type: string
                               type: object
+                          type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
                           type: object
                         startupProbe:
                           properties:
@@ -6287,6 +6329,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         autoscaling:
                           properties:
                             behavior:
@@ -7873,6 +7920,22 @@ spec:
                                 runAsUserName:
                                   type: string
                               type: object
+                          type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
                           type: object
                         startupProbe:
                           properties:
@@ -9485,6 +9548,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         env:
                           items:
                             properties:
@@ -10721,6 +10789,22 @@ spec:
                                 runAsUserName:
                                   type: string
                               type: object
+                          type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
                           type: object
                         startupProbe:
                           properties:
@@ -12210,6 +12294,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         database:
                           properties:
                             uriSecretRef:
@@ -13464,6 +13553,22 @@ spec:
                                 runAsUserName:
                                   type: string
                               type: object
+                          type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
                           type: object
                         startupProbe:
                           properties:
@@ -14956,6 +15061,11 @@ spec:
                             additionalProperties:
                               type: string
                             type: object
+                          args:
+                            items:
+                              type: string
+                            type: array
+                            x-kubernetes-list-type: atomic
                           autoscaling:
                             properties:
                               behavior:
@@ -16601,6 +16711,22 @@ spec:
                                     type: string
                                 type: object
                             type: object
+                          service:
+                            properties:
+                              trafficDistribution:
+                                enum:
+                                  - PreferClose
+                                  - PreferSameZone
+                                  - PreferSameNode
+                                type: string
+                              type:
+                                default: ClusterIP
+                                enum:
+                                  - ClusterIP
+                                  - NodePort
+                                  - LoadBalancer
+                                type: string
+                            type: object
                           startupProbe:
                             properties:
                               exec:
@@ -18220,6 +18346,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         database:
                           properties:
                             uriSecretRef:
@@ -19474,6 +19605,22 @@ spec:
                                 runAsUserName:
                                   type: string
                               type: object
+                          type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
                           type: object
                         startupProbe:
                           properties:
@@ -20965,6 +21112,11 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        args:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         autoscaling:
                           properties:
                             behavior:
@@ -22551,6 +22703,22 @@ spec:
                                 runAsUserName:
                                   type: string
                               type: object
+                          type: object
+                        service:
+                          properties:
+                            trafficDistribution:
+                              enum:
+                                - PreferClose
+                                - PreferSameZone
+                                - PreferSameNode
+                              type: string
+                            type:
+                              default: ClusterIP
+                              enum:
+                                - ClusterIP
+                                - NodePort
+                                - LoadBalancer
+                              type: string
                           type: object
                         startupProbe:
                           properties:
