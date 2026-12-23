@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.7
+
+* Update `datadog-crds` dependency to 2.28.0-dev.2, which adds `crds.labels` (set through `datadogCRDs.crds.labels`).
+
 ## 2.35.0-dev.6
 
 * [datadog-operator] Support an optional image.version for version checks ([#3193](https://github.com/DataDog/helm-charts/pull/3193)).
