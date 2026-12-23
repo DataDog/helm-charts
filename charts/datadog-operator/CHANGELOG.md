@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.5
+
+* [datadog-operator] Add podDisruptionBudget.enabled ([#3192](https://github.com/DataDog/helm-charts/pull/3192)).
+
 ## 2.35.0-dev.4
 
 * [datadog-operator] Add commonLabels ([#3191](https://github.com/DataDog/helm-charts/pull/3191)).

@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.35.0-dev.4](https://img.shields.io/badge/Version-2.35.0--dev.4-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
+![Version: 2.35.0-dev.5](https://img.shields.io/badge/Version-2.35.0--dev.5-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
 
 ## Values
 
@@ -61,6 +61,7 @@
 | nodeSelector | object | `{"kubernetes.io/os":"linux"}` | Allows to schedule Datadog Operator on specific nodes |
 | operatorMetricsEnabled | string | `"true"` | Enable forwarding of Datadog Operator metrics and events to Datadog. |
 | podAnnotations | object | `{}` | Allows setting additional annotations for Datadog Operator PODs |
+| podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget (minAvailable: 1) when replicaCount is greater than 1 |
 | podLabels | object | `{}` | Allows setting additional labels for for Datadog Operator PODs |
 | priorityClassName | string | `nil` | Allows setting the priority class name for Datadog Operator PODs |
 | rbac.create | bool | `true` | Specifies whether the RBAC resources should be created |
