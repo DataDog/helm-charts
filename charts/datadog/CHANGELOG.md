@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.294.0
+
+* Add `otelAgentGateway.service.annotations` to configure the OTel Agent Gateway Service, for example to select an internal load balancer.
+
 ## 3.293.1
 
 * Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.

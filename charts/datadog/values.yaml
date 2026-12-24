@@ -3667,6 +3667,9 @@ otelAgentGateway:
     # otelAgentGateway.service.type -- Set type of otel-agent-gateway service (applies to both `Deployment` and `StatefulSet`; StatefulSet mode also creates an additional headless Service for pod DNS, unaffected by this setting)
     type: ClusterIP
 
+    # otelAgentGateway.service.annotations -- Annotations for the OTel Agent Gateway Service. These do not apply to the headless Service created in StatefulSet mode.
+    annotations: {}
+
   ## Allow to override the Datadog otel-agent image
   image:
     # otelAgentGateway.image.name -- otel agent image name to use (relative to `registry`) (applies to both `Deployment` and `StatefulSet`)
