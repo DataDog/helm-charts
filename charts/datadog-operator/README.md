@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.35.0-dev.7](https://img.shields.io/badge/Version-2.35.0--dev.7-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
+![Version: 2.35.0-dev.8](https://img.shields.io/badge/Version-2.35.0--dev.8-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
 
 ## Values
 
@@ -98,6 +98,10 @@
 | watchNamespacesGenericResource | list | `[]` | Restricts the Operator to watch DatadogGenericResource resources on specific namespaces. Requires v1.13.0+ |
 | watchNamespacesMonitor | list | `[]` | Restricts the Operator to watch DatadogMonitor resources on specific namespaces. Requires v1.8.0+ |
 | watchNamespacesSLO | list | `[]` | Restricts the Operator to watch DatadogSLO resources on specific namespaces. Requires v1.8.0+ |
+| workloadIdentity.aws.region | string | `""` | Region of the STS endpoint used in the identity proof. When empty, the Operator uses the region resolved by the AWS SDK (EKS Pod Identity sets `AWS_REGION`), or `us-east-1` |
+| workloadIdentity.enabled | bool | `false` | Authenticates the DatadogMonitor, DatadogSLO, DatadogDashboard, and DatadogGenericResource controllers with the Operator pod's AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, through Workload Identity Federation. `appKey` is then optional; `apiKey` is still required. Associate the role with the Operator service account, or for IRSA, set `serviceAccount.annotations`. See https://github.com/DataDog/datadog-operator/blob/main/docs/delegated_auth.md. Requires v1.34.0+ |
+| workloadIdentity.orgUUID | string | `""` | UUID of the Datadog organization. Required when `workloadIdentity.enabled` is true |
+| workloadIdentity.provider | string | `"aws"` | Cloud identity provider used to authenticate. Only `aws` is supported for now |
 
 ## How to configure which namespaces are watched by the Operator.
 

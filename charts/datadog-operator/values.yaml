@@ -136,6 +136,16 @@ statePolling:
   # statePolling.enabled -- (bool) Enables periodic live-state polling for DatadogMonitor and DatadogGenericResource (`monitor` and `slo` types) resources. Polling calls the Datadog API on every requeue, which can hit API rate limits and slow down create, update, and delete operations. Sets `DD_STATE_POLLING_ENABLED` on the Operator. When unset, defaults to `true` and the chart displays a warning; the default will change to `false` with Operator 1.34.0. Requires v1.33.0+
   # @default -- true
   enabled:
+workloadIdentity:
+  # workloadIdentity.enabled -- Authenticates the DatadogMonitor, DatadogSLO, DatadogDashboard, and DatadogGenericResource controllers with the Operator pod's AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, through Workload Identity Federation. `appKey` is then optional; `apiKey` is still required. Associate the role with the Operator service account, or for IRSA, set `serviceAccount.annotations`. See https://github.com/DataDog/datadog-operator/blob/main/docs/delegated_auth.md. Requires v1.34.0+
+  enabled: false
+  # workloadIdentity.orgUUID -- UUID of the Datadog organization. Required when `workloadIdentity.enabled` is true
+  orgUUID: ""
+  # workloadIdentity.provider -- Cloud identity provider used to authenticate. Only `aws` is supported for now
+  provider: aws
+  aws:
+    # workloadIdentity.aws.region -- Region of the STS endpoint used in the identity proof. When empty, the Operator uses the region resolved by the AWS SDK (EKS Pod Identity sets `AWS_REGION`), or `us-east-1`
+    region: ""
 remoteConfiguration:
   # remoteConfiguration.enabled -- If true, enables Remote Configuration in the Datadog Operator (beta). Requires clusterName, API and App keys to be set.
   enabled: false

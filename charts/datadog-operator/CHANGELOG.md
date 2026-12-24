@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.8
+
+* Add `workloadIdentity.enabled`, `workloadIdentity.orgUUID`, `workloadIdentity.provider`, and `workloadIdentity.aws.region` to authenticate the Operator's Datadog API calls with its AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, on Operator 1.34.0+. When enabled, NOTES.txt no longer reports a missing `appKey`.
+
 ## 2.35.0-dev.7
 
 * Update `datadog-crds` dependency to 2.28.0-dev.2, which adds `crds.labels` (set through `datadogCRDs.crds.labels`).
