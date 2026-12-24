@@ -4,6 +4,10 @@
 
 * Add `otelAgentGateway.service.annotations` to configure the OTel Agent Gateway Service, for example to select an internal load balancer.
 
+## 3.293.1
+
+* Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.
+
 ## 3.293.0
 
 * Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.

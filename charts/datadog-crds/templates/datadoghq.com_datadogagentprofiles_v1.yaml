@@ -17,6 +17,9 @@ metadata:
     app.kubernetes.io/managed-by: '{{ .Release.Service }}'
     app.kubernetes.io/name: '{{ include "datadog-crds.name" . }}'
     app.kubernetes.io/instance: '{{ .Release.Name }}'
+    {{- with .Values.crds.labels }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
 spec:
   group: datadoghq.com
   names:
@@ -1037,6 +1040,11 @@ spec:
                           type: object
                         gpu:
                           properties:
+                            driverEvents:
+                              properties:
+                                enabled:
+                                  type: boolean
+                              type: object
                             enabled:
                               type: boolean
                             patchCgroupPermissions:

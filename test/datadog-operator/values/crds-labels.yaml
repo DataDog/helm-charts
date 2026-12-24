@@ -1,0 +1,5 @@
+crds:
+  datadogAgents: true
+  labels:
+    team: my-team
+    release: "{{ .Release.Name }}"
