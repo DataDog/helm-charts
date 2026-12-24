@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.293.2
+
+* GKE Autopilot: in WorkloadAllowlist mode, mount host passwd at `/host/etc/passwd` for Agent >= 7.86.0 from a separate `host-passwd` volume allowed by WorkloadAllowlist v1.0.8 (added to the AllowlistSynchronizer), and mount host `/etc/os-release` at `/host/etc/os-release` when system-probe is off. Legacy AllowlistedV2Workload clusters keep `/etc/passwd`.
+
 ## 3.293.1
 
 * Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.
