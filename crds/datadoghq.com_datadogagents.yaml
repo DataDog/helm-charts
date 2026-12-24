@@ -1030,6 +1030,11 @@ spec:
                       type: object
                     gpu:
                       properties:
+                        driverEvents:
+                          properties:
+                            enabled:
+                              type: boolean
+                          type: object
                         enabled:
                           type: boolean
                         patchCgroupPermissions:
@@ -5865,6 +5870,11 @@ spec:
                           type: object
                         gpu:
                           properties:
+                            driverEvents:
+                              properties:
+                                enabled:
+                                  type: boolean
+                              type: object
                             enabled:
                               type: boolean
                             patchCgroupPermissions:

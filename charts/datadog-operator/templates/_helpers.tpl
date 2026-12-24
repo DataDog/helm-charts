@@ -42,6 +42,16 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- include "datadog-operator.commonLabels" . }}
+{{- end -}}
+
+{{/*
+User-defined labels added to every resource. Values are rendered with tpl.
+*/}}
+{{- define "datadog-operator.commonLabels" -}}
+{{- with .Values.commonLabels }}
+{{ tpl (toYaml .) $ }}
+{{- end }}
 {{- end -}}
 
 {{/*
@@ -168,14 +178,24 @@ Return the appropriate apiVersion for PodDisruptionBudget policy APIs.
 
 {{/*
 Check operator image tag version.
+The optional (undocumented) `image.version` value, rendered with tpl, takes precedence: it lets a parent chart
+using non-semver image tags (for example mirrored or internal builds) provide the Operator version used by the
+compatibility checks. When it is unset or renders empty, the image tag (or the chart appVersion with
+doNotCheckTag) is used as before.
 */}}
 {{- define "check-image-tag" -}}
-{{- if not .Values.image.doNotCheckTag -}}
+{{- $version := "" -}}
+{{- with (.Values.image).version -}}
+{{- $version = tpl (toString .) $ | trim -}}
+{{- end -}}
+{{- if $version -}}
+{{- $version -}}
+{{- else if not .Values.image.doNotCheckTag -}}
 {{- $tag := .Values.image.tag -}}
 {{- $parts := split "@" $tag -}}
 {{- index $parts "_0"}}
 {{- else -}}
-{{ "1.33.0-rc.2" }}
+{{ "1.34.0-rc.1" }}
 {{- end -}}
 {{- end -}}
 
@@ -192,4 +212,45 @@ true
 {{- else -}}
 {{- fail (printf "defaultDataPlaneEnabled.linux must be true or false; got %q" $mode) -}}
 {{- end -}}
+{{- end -}}
+
+{{/*
+Return the user-set statePolling.enabled value, or "" when unset. Tolerates a
+missing statePolling key (for example, `helm upgrade --reuse-values` from a chart
+release that predates it).
+*/}}
+{{- define "state-polling-enabled-value" -}}
+{{- $statePolling := .Values.statePolling | default dict -}}
+{{- $enabled := get $statePolling "enabled" -}}
+{{- if not (kindIs "invalid" $enabled) -}}
+{{- toString $enabled | lower -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" or "false" for DD_STATE_POLLING_ENABLED. Unset defaults to "true".
+*/}}
+{{- define "state-polling-enabled" -}}
+{{- $mode := include "state-polling-enabled-value" . | default "true" -}}
+{{- if or (eq $mode "true") (eq $mode "false") -}}
+{{- $mode -}}
+{{- else -}}
+{{- fail (printf "statePolling.enabled must be true or false; got %q" $mode) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" if the user sets the given environment variable in .Values.env or .Values.envDict.
+Usage: include "user-env-sets" (list . "DD_STATE_POLLING_ENABLED")
+*/}}
+{{- define "user-env-sets" -}}
+{{- $ctx := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $found := hasKey (default dict $ctx.Values.envDict) $name -}}
+{{- range $ctx.Values.env -}}
+{{- if eq .name $name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- $found -}}
 {{- end -}}

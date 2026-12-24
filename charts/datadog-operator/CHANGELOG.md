@@ -1,5 +1,49 @@
 # Changelog
 
+## 2.35.0-dev.7
+
+* Update `datadog-crds` dependency to 2.28.0-dev.2, which adds `crds.labels` (set through `datadogCRDs.crds.labels`).
+
+## 2.35.0-dev.6
+
+* [datadog-operator] Support an optional image.version for version checks ([#3193](https://github.com/DataDog/helm-charts/pull/3193)).
+
+## 2.35.0-dev.5
+
+* [datadog-operator] Add podDisruptionBudget.enabled ([#3192](https://github.com/DataDog/helm-charts/pull/3192)).
+
+## 2.35.0-dev.4
+
+* [datadog-operator] Add commonLabels ([#3191](https://github.com/DataDog/helm-charts/pull/3191)).
+
+## 2.35.0-dev.3
+
+* [datadog-operator] Add envDict ([#3190](https://github.com/DataDog/helm-charts/pull/3190)).
+
+## 2.35.0-dev.2
+
+* [datadog-operator] Render image.repository with tpl ([#3189](https://github.com/DataDog/helm-charts/pull/3189)).
+
+## 2.35.0-dev.1
+
+* Update Datadog Operator chart for 1.34.0-rc.1.
+
+## 2.34.0
+
+* Update Datadog Operator chart for 1.33.0.
+
+## 2.34.0-dev.5
+
+* Update Datadog Operator chart for 1.33.0-rc.3.
+
+## 2.34.0-dev.4
+
+* Add `secretBackend.type` and `secretBackend.config` to configure the Operator's embedded secret-generic-connector on Operator 1.32.0+, and `secretBackend.allowedNamespaces` and `secretBackend.resourceReferences.enabled` to configure secret references in resources on Operator 1.34.0+.
+
+## 2.34.0-dev.3
+
+* Add `statePolling.enabled` to set `DD_STATE_POLLING_ENABLED` on Operator 1.33.0+, which controls live-state polling for DatadogMonitor and DatadogGenericResource resources. When unset, it defaults to `true` and NOTES.txt warns (on Operator 1.30.0+, if the DatadogMonitor or DatadogGenericResource controller is enabled) that the default will change to `false` with Operator 1.34.0.
+
 ## 2.34.0-dev.2
 
 * Update Datadog Operator chart for 1.33.0-rc.2.

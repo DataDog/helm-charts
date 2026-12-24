@@ -1,6 +1,6 @@
 # CloudPrem
 
-![Version: 0.7.0](https://img.shields.io/badge/Version-0.7.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.37](https://img.shields.io/badge/AppVersion-v0.1.37-informational?style=flat-square)
+![Version: 0.7.1](https://img.shields.io/badge/Version-0.7.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.38](https://img.shields.io/badge/AppVersion-v0.1.38-informational?style=flat-square)
 
 ## Using the Datadog Helm repository
 
@@ -252,6 +252,7 @@ This command removes all the Kubernetes resources associated with the chart and 
 |ingress.public.extraAnnotations | dict | {} | Annotations to add to the public ingress resource|
 |ingress.public.host | string | null | Hostname for public ingress access|
 |ingress.public.name | string | null | Name of the public ingress resource|
+|indexer.indexingMode | string | standard | `standard` or `dedicated`. `dedicated`: each stream of incoming data is indexed by its own capacity, and the cluster grows and shrinks that capacity with traffic. This produces fewer, larger splits (lower S3 request and compaction cost) and reacts to load changes within seconds. Meant to run with indexer autoscaling (`indexer.autoscaling.enabled`); on a fixed-size cluster, traffic spikes are absorbed as backpressure instead of new capacity. Requires image v0.1.38 or newer.|
 |serviceAccount.create | bool | true | Whether to create a new Kubernetes service account|
 |serviceAccount.eksRoleName | string | null | IAM role name to associate with the service account|
 |serviceAccount.extraAnnotations | dict | {} | Extra annotations to add to the service account|

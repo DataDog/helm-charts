@@ -24,3 +24,6 @@ github_users_restrictions:
   - cahillsf
   - clamoriniere
   - hkaj
+emails_restrictions:
+  - devex-prapprover.prapprover-worker@kubernetes.us1.ddbuild.io
+  - devex-prapprover.prapprover-intake@kubernetes.us1.ddbuild.io

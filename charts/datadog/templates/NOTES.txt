@@ -8,6 +8,30 @@ You disabled creation of Secret containing API key, therefore it is expected
 that you create Secret named '{{ .Values.datadog.apiKeyExistingSecret }}' which includes a key called 'api-key' containing the API key.
   {{- end }}
 
+  {{- if eq (include "datadog.workloadIdentity.enabled" .) "true" }}
+
+Workload identity is enabled: Agents exchange a projected service account token (audience
+'datadog/{{ .Values.datadog.workloadIdentity.orgUUID }}') for intake keys. Register this cluster's
+service account issuer with Datadog and map these service accounts to the organization:
+    {{- if .Values.agents.enabled }}
+  - system:serviceaccount:{{ .Release.Namespace }}:{{ include "agents.serviceAccountName" . }}
+    {{- end }}
+    {{- if eq (include "should-deploy-cluster-agent" .) "true" }}
+  - system:serviceaccount:{{ .Release.Namespace }}:{{ if .Values.clusterAgent.rbac.create }}{{ template "datadog.fullname" . }}-cluster-agent{{ else }}{{ .Values.clusterAgent.rbac.serviceAccountName }}{{ end }}
+      {{- if eq (include "should-enable-cluster-check-workers" .) "true" }}
+  - system:serviceaccount:{{ .Release.Namespace }}:{{ if .Values.clusterChecksRunner.rbac.create }}{{ template "datadog.fullname" . }}-cluster-checks{{ else }}{{ .Values.clusterChecksRunner.rbac.serviceAccountName }}{{ end }}
+      {{- end }}
+    {{- end }}
+
+The Agents use the API key until their first token exchange succeeds, so data keeps flowing
+even if workload identity is misconfigured. Check that it's active:
+  kubectl exec -n {{ .Release.Namespace }} ds/{{ template "datadog.fullname" . }} -c agent -- agent status delegatedauth
+This checks one pod. "Status: Active" with no "Error" line means workload identity is working;
+"Recovering" or "Pending" means the Agent is still using the API key.
+If refreshes fail after a successful exchange, the Agent keeps its last delegated key and
+retries; it does not switch back to the API key until the pod restarts.
+  {{- end }}
+
 {{- else }}
 ##############################################################################
 ####               ERROR: You did not set a datadog.apiKey.               ####
@@ -239,6 +263,29 @@ APM Single Step Instrumentation will be disabled in the whole cluster.
 
 {{- end }}
 
+{{- $gpuVendorResolved := include "gpu-monitoring-vendor" . }}
+{{- if and (ne $gpuVendorResolved "nvidia") (eq (toString .Values.datadog.gpuMonitoring.runtimeClassName) "nvidia") }}
+
+#################################################################
+####               WARNING: Configuration notice             ####
+#################################################################
+
+`datadog.gpuMonitoring.vendor` is `{{ $gpuVendorResolved }}` with `datadog.gpuMonitoring.runtimeClassName: nvidia` (the default), so the Agent pods use no RuntimeClass (the node's default runtime).
+Set `datadog.gpuMonitoring.runtimeClassName` to the cluster's {{ upper $gpuVendorResolved }} RuntimeClass if it defines one.
+
+{{- end }}
+
+{{- $gpuVendor := .Values.datadog.gpuMonitoring.vendor | default "" | toString }}
+{{- if and .Values.datadog.gpuMonitoring.enabled $gpuVendor (ne $gpuVendor "nvidia") (not (hasKey (include "gpu-monitoring-vendor-min-versions" . | fromYaml) $gpuVendor)) (not .Values.providers.gke.autopilot) (not .Values.providers.gke.gdc) }}
+
+#################################################################
+####               WARNING: Configuration notice             ####
+#################################################################
+
+`datadog.gpuMonitoring.vendor` is set to `{{ $gpuVendor }}`, which is not a supported vendor, so the chart falls back to `nvidia`.
+
+{{- end }}
+
 {{- $eventCollectionMode := .Values.datadog.kubernetesEvents.eventCollectionMode | default "" | toString | trim }}
 {{- if and $eventCollectionMode (ne $eventCollectionMode "poll") (ne $eventCollectionMode "watch") }}
 
@@ -409,6 +456,16 @@ The `enableKernelHeaderDownload` and `enableRuntimeCompiler` options are not sup
 #################################################################
 
 The option `datadog.apm.useSocketVolume` is deprecated, please use `datadog.apm.socketEnabled` instead.
+
+{{- end }}
+
+{{- if .Values.datadog.hostProfiler.image }}
+
+#################################################################
+####               WARNING: Deprecation notice               ####
+#################################################################
+
+The option `datadog.hostProfiler.image` has been removed and has no effect. The host-profiler container now uses `<registry>/ddot-ebpf:<agents.image.tag>`. Use `registry` to pull from a mirror.
 
 {{- end }}
 

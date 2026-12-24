@@ -5,6 +5,10 @@
 # replicaCount -- Number of instances of Datadog Operator
 replicaCount: 1
 
+podDisruptionBudget:
+  # podDisruptionBudget.enabled -- Create a PodDisruptionBudget (minAvailable: 1) when replicaCount is greater than 1
+  enabled: true
+
 # apiKey -- Your Datadog API key
 apiKey:  # <DATADOG_API_KEY>
 
@@ -38,20 +42,29 @@ dd_url:  # <DATADOG_API_ENDPOINT>
 # env -- Define any environment variables to be passed to the operator.
 env: []
 
+# envDict -- Set environment variables for the operator defined in a dict. A value is either a string or a map
+# rendered as-is next to the variable name (for example `{valueFrom: {fieldRef: {fieldPath: status.hostIP}}}`).
+# Dicts merge across values files, unlike `env`. Rendered after `env`, in alphabetical key order. Names are not
+# deduplicated: a name also set in `env` or by the chart appears twice in the container spec, and the later
+# entry (`envDict`) wins at runtime.
+envDict: {}
+
 # appKeyExistingSecret -- Use existing Secret which stores APP key instead of creating a new one
 
 ## If set, this parameter takes precedence over "appKey".
 appKeyExistingSecret:  # <DATADOG_APP_KEY_SECRET>
 
 image:
-  # image.repository -- Repository to use for Datadog Operator image
+  # image.repository -- Repository to use for Datadog Operator image. Rendered with `tpl`, so it can reference other values (for example `"{{ .Values.global.registry }}/operator"` when used as a subchart)
   repository: registry.datadoghq.com/operator
   # image.tag -- Define the Datadog Operator version to use
-  tag: 1.33.0-rc.2
+  tag: 1.34.0-rc.1
   # image.pullPolicy -- Define the pullPolicy for Datadog Operator image
   pullPolicy: IfNotPresent
   # image.doNotCheckTag -- Permit skipping operator image tag compatibility with the chart.
   doNotCheckTag: false
+# commonLabels -- Labels to apply to all resources (rendered with tpl, so values can reference other values)
+commonLabels: {}
 # imagePullSecrets -- Datadog Operator repository pullSecret (ex: specify docker registry credentials)
 imagePullSecrets: []
 # nameOverride -- Override name of app
@@ -86,6 +99,15 @@ secretBackend:
   arguments: ""
   # secretBackend.refreshInterval -- Specifies the secret backend refresh interval in seconds.
   refreshInterval:  # 0s
+  # secretBackend.type -- Secret backend type for the embedded secret-generic-connector, for example `k8s.secrets`. `secretBackend.command` takes precedence when both are set. Requires v1.32.0+
+  type: ""
+  # secretBackend.config -- Configuration for the `secretBackend.type` backend, passed to the Operator as JSON. Requires v1.32.0+
+  config: {}
+  # secretBackend.allowedNamespaces -- Namespaces whose Kubernetes Secrets any resource can reference, in addition to its own namespace. Requires `secretBackend.type: k8s.secrets` without `secretBackend.command`, and v1.34.0+
+  allowedNamespaces: []
+  resourceReferences:
+    # secretBackend.resourceReferences.enabled -- Enables `ENC[]` secret references in resources such as DatadogGenericResource. Requires v1.34.0+
+    enabled: false
 datadogAgent:
   # datadogAgent.enabled -- Enables Datadog Agent controller
   enabled: true
@@ -110,6 +132,10 @@ datadogMonitor:
 datadogSLO:
   # datadogSLO.enabled -- Enables the Datadog SLO controller
   enabled: false
+statePolling:
+  # statePolling.enabled -- (bool) Enables periodic live-state polling for DatadogMonitor and DatadogGenericResource (`monitor` and `slo` types) resources. Polling calls the Datadog API on every requeue, which can hit API rate limits and slow down create, update, and delete operations. Sets `DD_STATE_POLLING_ENABLED` on the Operator. When unset, defaults to `true` and the chart displays a warning; the default will change to `false` with Operator 1.34.0. Requires v1.33.0+
+  # @default -- true
+  enabled:
 remoteConfiguration:
   # remoteConfiguration.enabled -- If true, enables Remote Configuration in the Datadog Operator (beta). Requires clusterName, API and App keys to be set.
   enabled: false

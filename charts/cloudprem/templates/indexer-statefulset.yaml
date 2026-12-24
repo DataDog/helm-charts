@@ -83,6 +83,11 @@ spec:
               {{- $sizingEnv := ((index $sizingMap .Values.indexer.podSize | default dict).env | default dict).indexer | default dict }}
               {{- $indexerEnvDefaults = merge $indexerEnvDefaults $sizingEnv }}
             {{- end }}
+            {{- if eq .Values.indexer.indexingMode "dedicated" }}
+              {{- with (include "quickwit.indexer.blockingRuntimeNumThreads" .) }}
+                {{- $_ := set $indexerEnvDefaults "QW_TOKIO_BLOCKING_RUNTIME_NUM_THREADS" . }}
+              {{- end }}
+            {{- end }}
             {{- include "quickwit.renderEnvDefaults" (dict
               "defaults" $indexerEnvDefaults
               "overrides" (list .Values.environment .Values.indexer.extraEnv)

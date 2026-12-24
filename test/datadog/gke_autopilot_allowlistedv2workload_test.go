@@ -55,6 +55,110 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 			},
 		},
 		{
+			// The legacy allowlist doesn't permit the otel-agent container, which the chart only renders when
+			// datadog.otelCollector.enabled is set (disabled by default). This case checks that the chart adds no hostPath
+			// outside the allowed ones, no hostPort, and no K8S_NODE_NAME env var on Autopilot.
+			name: "otel collector without K8S_NODE_NAME keeps allowed hostPaths",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "false",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.otelCollector.enabled":     "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				var ds appsv1.DaemonSet
+				common.Unmarshal(t, manifest, &ds)
+				for _, volume := range ds.Spec.Template.Spec.Volumes {
+					if volume.HostPath != nil {
+						_, allowed := allowlistedV2WorkloadExemptedHostPaths[volume.HostPath.Path]
+						assert.True(t, allowed, fmt.Sprintf("volume %q uses hostPath %q which is not allowed in AllowlistedV2Workload mode", volume.Name, volume.HostPath.Path))
+					}
+				}
+				for _, container := range ds.Spec.Template.Spec.Containers {
+					for _, port := range container.Ports {
+						assert.Equal(t, int32(0), port.HostPort,
+							fmt.Sprintf("container %q has hostPort %d which is not allowed", container.Name, port.HostPort))
+					}
+				}
+				assertOtelAgentWithoutK8sNodeNameEnv(t, ds)
+			},
+		},
+		{
+			// SBOM collection is off on Autopilot, so the runtime storage volumes
+			// stay out even when the direct scan is requested.
+			name: "sbom container image with direct scan",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER":               "false",
+					"datadog.apiKeyExistingSecret":                    "datadog-secret",
+					"datadog.appKeyExistingSecret":                    "datadog-secret",
+					"providers.gke.autopilot":                         "true",
+					"datadog.sbom.containerImage.enabled":             "true",
+					"datadog.sbom.containerImage.overlayFSDirectScan": "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetAutopilotAllowlistedV2WorkloadMinimal(t, manifest)
+				assertNoSBOMStorageVolumes(t, manifest)
+			},
+		},
+		{
+			// SBOM collection is off on Autopilot, so the host root stays out even
+			// when host SBOM is requested.
+			name: "sbom host",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "false",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.sbom.host.enabled":         "true",
+				},
+			},
+			assertions: func(t *testing.T, manifest string) {
+				verifyDaemonsetAutopilotAllowlistedV2WorkloadMinimal(t, manifest)
+				assertNoHostRootVolume(t, manifest)
+			},
+		},
+		{
+			name: "gpu monitoring with vendor amd",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"datadog.envDict.HELM_FORCE_RENDER": "false",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"datadog.appKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.gpuMonitoring.enabled":     "true",
+					"datadog.gpuMonitoring.vendor":      "amd",
+					"agents.image.tag":                  "7.86.0",
+				},
+			},
+			// GPU Monitoring already fails these constraints on main (gpu-devices hostPath, MKNOD). vendor is
+			// ignored here, so vendor amd keeps the NVIDIA defaults and changes nothing for admission.
+			assertions: func(t *testing.T, manifest string) {
+				assertGPUVendorIgnored(t, manifest)
+			},
+		},
+		{
 			name: "service discovery disabled",
 			command: common.HelmCommand{
 				ReleaseName: "datadog",
@@ -93,6 +197,24 @@ func Test_autopilotAllowlistedV2WorkloadConfigs(t *testing.T) {
 				},
 			},
 			errorContains: "Private Action Runner is not supported on GKE Autopilot / GDC environments",
+		},
+		{
+			name: "workload identity rejected",
+			command: common.HelmCommand{
+				ReleaseName: "datadog",
+				ChartPath:   "../../charts/datadog",
+				ShowOnly:    []string{"templates/daemonset.yaml"},
+				Values:      []string{"../../charts/datadog/values.yaml"},
+				Overrides: map[string]string{
+					"agents.image.tag":                  "7.88.0",
+					"datadog.envDict.HELM_FORCE_RENDER": "false",
+					"datadog.apiKeyExistingSecret":      "datadog-secret",
+					"providers.gke.autopilot":           "true",
+					"datadog.workloadIdentity.enabled":  "true",
+					"datadog.workloadIdentity.orgUUID":  wifOrgUUID,
+				},
+			},
+			errorContains: "datadog.workloadIdentity is not supported on GKE Autopilot or GDC",
 		},
 		{
 			// Packet capture requested without the runner: nothing is added for it.

@@ -5,7 +5,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 ---
@@ -417,7 +417,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
 rules:
   - nonResourceURLs:
@@ -616,6 +616,7 @@ rules:
       - horizontalpodautoscalers
     verbs:
       - list
+      - patch
       - watch
   - apiGroups:
       - autoscaling.k8s.io
@@ -628,8 +629,17 @@ rules:
       - batch
     resources:
       - cronjobs
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
+  - apiGroups:
+      - batch
+    resources:
       - jobs
     verbs:
+      - delete
       - get
       - list
       - watch
@@ -722,7 +732,6 @@ rules:
       - datadoghq.com
     resources:
       - datadoginstrumentations
-      - watermarkpodautoscalers
     verbs:
       - get
       - list
@@ -753,6 +762,15 @@ rules:
       - datadogpodautoscalers/status
     verbs:
       - '*'
+  - apiGroups:
+      - datadoghq.com
+    resources:
+      - watermarkpodautoscalers
+    verbs:
+      - get
+      - list
+      - patch
+      - watch
   - apiGroups:
       - discovery.k8s.io
     resources:
@@ -1013,6 +1031,22 @@ rules:
       - list
       - patch
       - update
+      - watch
+  - apiGroups:
+      - resource.k8s.io
+    resources:
+      - devicetaintrules
+      - resourceclaims
+      - resourceslices
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - scheduling.run.ai
+    resources:
+      - podgroups
+    verbs:
+      - list
       - watch
   - apiGroups:
       - security.openshift.io
@@ -1742,6 +1776,15 @@ rules:
     verbs:
       - list
       - watch
+  - apiGroups:
+      - resource.k8s.io
+    resources:
+      - deviceclasses
+      - resourceclaims
+      - resourceslices
+    verbs:
+      - list
+      - watch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -2140,6 +2183,12 @@ spec:
               value: "true"
             - name: DD_LOG_LEVEL
               value: INFO
+            - name: DD_REMOTE_AGENT_REGISTRY_ENABLED
+              value: "true"
+            - name: DD_DATA_PLANE_ENABLED
+              value: "true"
+            - name: DD_DATA_PLANE_DOGSTATSD_ENABLED
+              value: "true"
             - name: DD_DOGSTATSD_PORT
               value: "8125"
             - name: DD_DOGSTATSD_NON_LOCAL_TRAFFIC
@@ -2194,6 +2243,8 @@ spec:
               value: kubernetes_state
             - name: DD_CONTAINER_LIFECYCLE_ENABLED
               value: "true"
+            - name: DD_CONTAINER_LIFECYCLE_EXTENDED_SET
+              value: "true"
             - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
               value: "true"
             - name: DD_EXPVAR_PORT
@@ -2218,7 +2269,7 @@ spec:
               value: "false"
             - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED
               value: "true"
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -2231,10 +2282,7 @@ spec:
             successThreshold: 1
             timeoutSeconds: 5
           name: agent
-          ports:
-            - containerPort: 8125
-              name: dogstatsdport
-              protocol: UDP
+          ports: null
           readinessProbe:
             failureThreshold: 6
             httpGet:
@@ -2380,7 +2428,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             initialDelaySeconds: 15
@@ -2466,7 +2514,7 @@ spec:
               value: INFO
             - name: DD_DOGSTATSD_PORT
               value: "8125"
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: system-probe
           resources: {}
@@ -2573,6 +2621,104 @@ spec:
             - mountPath: /host/etc/rhsm
               name: rhel-subscription-dir
               readOnly: true
+        - command:
+            - agent-data-plane
+            - --config
+            - /etc/datadog-agent/datadog.yaml
+            - run
+          env:
+            - name: DD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: api-key
+                  name: datadog-secret
+            - name: DD_REMOTE_CONFIGURATION_ENABLED
+              value: "true"
+            - name: DD_AUTH_TOKEN_FILE_PATH
+              value: /etc/datadog-agent/auth/token
+            - name: KUBERNETES
+              value: "yes"
+            - name: DD_CSI_ENABLED
+              value: "false"
+            - name: DD_LANGUAGE_DETECTION_ENABLED
+              value: "false"
+            - name: DD_LANGUAGE_DETECTION_REPORTING_ENABLED
+              value: "false"
+            - name: DD_KUBERNETES_KUBELET_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_KUBELET_USE_API_SERVER
+              value: "false"
+            - name: DD_KUBERNETES_USE_ENDPOINT_SLICES
+              value: "true"
+            - name: DD_OTLP_CONFIG_LOGS_ENABLED
+              value: "false"
+            - name: DD_LOG_LEVEL
+              value: INFO
+            - name: DD_DATA_PLANE_REMOTE_AGENT_ENABLED
+              value: "true"
+            - name: DD_DATA_PLANE_USE_NEW_CONFIG_STREAM_ENDPOINT
+              value: "true"
+            - name: DD_DATA_PLANE_API_LISTEN_ADDRESS
+              value: tcp://0.0.0.0:5100
+            - name: DD_DATA_PLANE_SECURE_API_LISTEN_ADDRESS
+              value: tcp://0.0.0.0:5101
+          image: registry.datadoghq.com/agent:7.86.3
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 12
+            httpGet:
+              path: /live
+              port: 5100
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 5
+          name: agent-data-plane
+          ports:
+            - containerPort: 8125
+              name: dogstatsdport
+              protocol: UDP
+          readinessProbe:
+            failureThreshold: 12
+            httpGet:
+              path: /ready
+              port: 5100
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 5
+          resources: {}
+          securityContext:
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmpdir
+              readOnly: false
+            - mountPath: /etc/datadog-agent
+              name: config
+              readOnly: false
+            - mountPath: /etc/datadog-agent/auth
+              name: auth-token
+              readOnly: false
+            - mountPath: /host/var/run
+              mountPropagation: None
+              name: runtimesocketdir
+              readOnly: true
+            - mountPath: /var/run/datadog
+              name: dsdsocket
+              readOnly: false
+            - mountPath: /host/proc
+              mountPropagation: None
+              name: procdir
+              readOnly: true
+            - mountPath: /host/sys/fs/cgroup
+              mountPropagation: None
+              name: cgroups
+              readOnly: true
       hostPID: true
       initContainers:
         - args:
@@ -2580,7 +2726,7 @@ spec:
           command:
             - bash
             - -c
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources: {}
@@ -2627,7 +2773,7 @@ spec:
               value: "true"
             - name: DD_OTLP_CONFIG_LOGS_ENABLED
               value: "false"
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-config
           resources: {}
@@ -2660,7 +2806,7 @@ spec:
             - cp
             - /etc/config/system-probe-seccomp.json
             - /host/var/lib/kubelet/seccomp/system-probe
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: seccomp-setup
           resources: {}
@@ -2795,7 +2941,7 @@ metadata:
     app.kubernetes.io/instance: datadog
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: operator
-    app.kubernetes.io/version: 1.32.0
+    app.kubernetes.io/version: 1.33.0
   name: datadog-operator
   namespace: datadog-agent
 spec:
@@ -2856,7 +3002,9 @@ spec:
               value: helm
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
               value: "true"
-          image: registry.datadoghq.com/operator:1.32.0
+            - name: DD_STATE_POLLING_ENABLED
+              value: "true"
+          image: registry.datadoghq.com/operator:1.33.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -2988,7 +3136,7 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3045,7 +3193,7 @@ spec:
           command:
             - bash
             - -c
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           resources: {}
@@ -3064,7 +3212,7 @@ spec:
           command:
             - bash
             - -c
-          image: registry.datadoghq.com/agent:7.86.0
+          image: registry.datadoghq.com/agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-config
           resources: {}
@@ -3277,7 +3425,7 @@ spec:
                 configMapKeyRef:
                   key: install_type
                   name: datadog-kpi-telemetry-configmap
-          image: registry.datadoghq.com/cluster-agent:7.86.0
+          image: registry.datadoghq.com/cluster-agent:7.86.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 6
@@ -3354,7 +3502,7 @@ spec:
           command:
             - cp
             - -rf
-          image: registry.datadoghq.com/cluster-agent:7.86.0
+          image: registry.datadoghq.com/cluster-agent:7.86.3
           imagePullPolicy: IfNotPresent
           name: init-volume
           securityContext:

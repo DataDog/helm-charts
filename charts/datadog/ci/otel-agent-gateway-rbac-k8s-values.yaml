@@ -19,22 +19,22 @@ otelAgentGateway:
           grpc:
             endpoint: "0.0.0.0:4317"
     processors:
-      k8sattributes:
+      k8s_attributes:
     exporters:
       debug:
-      otlphttp:
+      otlp_http:
         endpoint: otlp.datadoghq.com
     service:
       pipelines:
         traces:
           receivers: [otlp]
-          processors: [k8sattributes]
-          exporters: [otlphttp, debug]
+          processors: [k8s_attributes]
+          exporters: [otlp_http, debug]
         metrics:
           receivers: [otlp]
-          processors: [k8sattributes]
-          exporters: [otlphttp, debug]
+          processors: [k8s_attributes]
+          exporters: [otlp_http, debug]
         logs:
           receivers: [otlp]
-          processors: [k8sattributes]
-          exporters: [otlphttp, debug]
+          processors: [k8s_attributes]
+          exporters: [otlp_http, debug]
