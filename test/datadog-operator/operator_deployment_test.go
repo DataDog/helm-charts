@@ -360,6 +360,25 @@ func Test_operator_chart(t *testing.T) {
 			skipTest:   SkipTest,
 		},
 		{
+			name: "workloadIdentity envDict overrides are not duplicated",
+			command: common.HelmCommand{
+				ReleaseName: "datadog-operator",
+				ChartPath:   "../../charts/datadog-operator",
+				ShowOnly:    []string{"templates/deployment.yaml"},
+				Values:      []string{"../../charts/datadog-operator/values.yaml"},
+				Overrides: map[string]string{
+					"image.tag":                            "1.34.0",
+					"workloadIdentity.enabled":             "true",
+					"workloadIdentity.orgUUID":             "00000000-0000-0000-0000-000000000000",
+					"workloadIdentity.aws.region":          "eu-west-1",
+					"envDict.DD_DELEGATED_AUTH_ORG_UUID":   "11111111-1111-1111-1111-111111111111",
+					"envDict.DD_DELEGATED_AUTH_AWS_REGION": "us-west-2",
+				},
+			},
+			assertions: verifyWorkloadIdentityEnv([]string{"11111111-1111-1111-1111-111111111111"}, []string{"aws"}, []string{"us-west-2"}),
+			skipTest:   SkipTest,
+		},
+		{
 			name: "workloadIdentity is not rendered before Operator 1.34.0",
 			command: common.HelmCommand{
 				ReleaseName: "datadog-operator",

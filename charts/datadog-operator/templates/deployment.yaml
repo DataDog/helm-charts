@@ -54,7 +54,7 @@ spec:
       {{- end }} 
       containers:
         - name: {{ .Chart.Name }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ tpl .Values.image.repository . }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             - name: WATCH_NAMESPACE
@@ -133,30 +133,24 @@ spec:
               value: {{ default .Values.dd_url (include "get-endpoint-config-data-key" (list . "dd-url")) }}
             {{- end }}
             {{- $defaultDataPlaneLinuxEnabled := include "default-data-plane-linux-enabled" . }}
-            {{- $envSetsDefaultDataPlaneLinux := false }}
-            {{- range .Values.env }}
-            {{- if eq .name "DD_DEFAULT_DATA_PLANE_LINUX_ENABLED" }}
-            {{- $envSetsDefaultDataPlaneLinux = true }}
-            {{- end }}
-            {{- end }}
-            {{- if not $envSetsDefaultDataPlaneLinux }}
+            {{- if ne (include "user-env-sets" (list . "DD_DEFAULT_DATA_PLANE_LINUX_ENABLED")) "true" }}
             - name: DD_DEFAULT_DATA_PLANE_LINUX_ENABLED
               value: {{ $defaultDataPlaneLinuxEnabled | quote }}
             {{- end }}
-            {{- if and (semverCompare ">=1.33.0-0" $version) (ne (include "env-sets-state-polling" .) "true") }}
+            {{- if and (semverCompare ">=1.33.0-0" $version) (ne (include "user-env-sets" (list . "DD_STATE_POLLING_ENABLED")) "true") }}
             - name: DD_STATE_POLLING_ENABLED
               value: {{ include "state-polling-enabled" . | quote }}
             {{- end }}
             {{- if eq (include "workload-identity-enabled" .) "true" }}
-            {{- if ne (include "env-sets" (list . "DD_DELEGATED_AUTH_ORG_UUID")) "true" }}
+            {{- if ne (include "user-env-sets" (list . "DD_DELEGATED_AUTH_ORG_UUID")) "true" }}
             - name: DD_DELEGATED_AUTH_ORG_UUID
               value: {{ .Values.workloadIdentity.orgUUID | toString | trim | quote }}
             {{- end }}
-            {{- if ne (include "env-sets" (list . "DD_DELEGATED_AUTH_PROVIDER")) "true" }}
+            {{- if ne (include "user-env-sets" (list . "DD_DELEGATED_AUTH_PROVIDER")) "true" }}
             - name: DD_DELEGATED_AUTH_PROVIDER
               value: {{ include "workload-identity-provider" . | quote }}
             {{- end }}
-            {{- if and .Values.workloadIdentity.aws .Values.workloadIdentity.aws.region (ne (include "env-sets" (list . "DD_DELEGATED_AUTH_AWS_REGION")) "true") }}
+            {{- if and .Values.workloadIdentity.aws .Values.workloadIdentity.aws.region (ne (include "user-env-sets" (list . "DD_DELEGATED_AUTH_AWS_REGION")) "true") }}
             - name: DD_DELEGATED_AUTH_AWS_REGION
               value: {{ .Values.workloadIdentity.aws.region | quote }}
             {{- end }}
@@ -182,6 +176,14 @@ spec:
             {{- range .Values.env }}
             - name: {{ .name }}
               value: {{ .value | quote }}
+            {{- end }}
+            {{- range $name, $value := .Values.envDict }}
+            - name: {{ $name }}
+            {{- if kindIs "map" $value }}
+{{ toYaml $value | indent 14 }}
+            {{- else }}
+              value: {{ $value | quote }}
+            {{- end }}
             {{- end }}
           args:
           {{- if and (eq (toString .Values.supportExtendedDaemonset) "true") (semverCompare "<1.31.0-0" $version) }}

@@ -42,6 +42,16 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- include "datadog-operator.commonLabels" . }}
+{{- end -}}
+
+{{/*
+User-defined labels added to every resource. Values are rendered with tpl.
+*/}}
+{{- define "datadog-operator.commonLabels" -}}
+{{- with .Values.commonLabels }}
+{{ tpl (toYaml .) $ }}
+{{- end }}
 {{- end -}}
 
 {{/*
@@ -168,14 +178,24 @@ Return the appropriate apiVersion for PodDisruptionBudget policy APIs.
 
 {{/*
 Check operator image tag version.
+The optional (undocumented) `image.version` value, rendered with tpl, takes precedence: it lets a parent chart
+using non-semver image tags (for example mirrored or internal builds) provide the Operator version used by the
+compatibility checks. When it is unset or renders empty, the image tag (or the chart appVersion with
+doNotCheckTag) is used as before.
 */}}
 {{- define "check-image-tag" -}}
-{{- if not .Values.image.doNotCheckTag -}}
+{{- $version := "" -}}
+{{- with (.Values.image).version -}}
+{{- $version = tpl (toString .) $ | trim -}}
+{{- end -}}
+{{- if $version -}}
+{{- $version -}}
+{{- else if not .Values.image.doNotCheckTag -}}
 {{- $tag := .Values.image.tag -}}
 {{- $parts := split "@" $tag -}}
 {{- index $parts "_0"}}
 {{- else -}}
-{{ "1.33.0" }}
+{{ "1.34.0-rc.1" }}
 {{- end -}}
 {{- end -}}
 
@@ -220,26 +240,14 @@ Return "true" or "false" for DD_STATE_POLLING_ENABLED. Unset defaults to "true".
 {{- end -}}
 
 {{/*
-Return "true" if .Values.env already sets DD_STATE_POLLING_ENABLED.
+Return "true" if the user sets the given environment variable in .Values.env or .Values.envDict.
+Usage: include "user-env-sets" (list . "DD_STATE_POLLING_ENABLED")
 */}}
-{{- define "env-sets-state-polling" -}}
-{{- $found := false -}}
-{{- range .Values.env -}}
-{{- if eq .name "DD_STATE_POLLING_ENABLED" -}}
-{{- $found = true -}}
-{{- end -}}
-{{- end -}}
-{{- $found -}}
-{{- end -}}
-
-{{/*
-Return "true" if .Values.env already sets the env var named by the second argument.
-*/}}
-{{- define "env-sets" -}}
-{{- $root := index . 0 -}}
+{{- define "user-env-sets" -}}
+{{- $ctx := index . 0 -}}
 {{- $name := index . 1 -}}
-{{- $found := false -}}
-{{- range $root.Values.env -}}
+{{- $found := hasKey (default dict $ctx.Values.envDict) $name -}}
+{{- range $ctx.Values.env -}}
 {{- if eq .name $name -}}
 {{- $found = true -}}
 {{- end -}}

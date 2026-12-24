@@ -1,8 +1,36 @@
 # Changelog
 
-## 2.35.0-dev.1
+## 2.35.0-dev.8
 
 * Add `workloadIdentity.enabled`, `workloadIdentity.orgUUID`, `workloadIdentity.provider`, and `workloadIdentity.aws.region` to authenticate the Operator's Datadog API calls with its AWS IAM role (EKS Pod Identity or IRSA) instead of an application key, on Operator 1.34.0+. When enabled, NOTES.txt no longer reports a missing `appKey`.
+
+## 2.35.0-dev.7
+
+* Update `datadog-crds` dependency to 2.28.0-dev.2, which adds `crds.labels` (set through `datadogCRDs.crds.labels`).
+
+## 2.35.0-dev.6
+
+* [datadog-operator] Support an optional image.version for version checks ([#3193](https://github.com/DataDog/helm-charts/pull/3193)).
+
+## 2.35.0-dev.5
+
+* [datadog-operator] Add podDisruptionBudget.enabled ([#3192](https://github.com/DataDog/helm-charts/pull/3192)).
+
+## 2.35.0-dev.4
+
+* [datadog-operator] Add commonLabels ([#3191](https://github.com/DataDog/helm-charts/pull/3191)).
+
+## 2.35.0-dev.3
+
+* [datadog-operator] Add envDict ([#3190](https://github.com/DataDog/helm-charts/pull/3190)).
+
+## 2.35.0-dev.2
+
+* [datadog-operator] Render image.repository with tpl ([#3189](https://github.com/DataDog/helm-charts/pull/3189)).
+
+## 2.35.0-dev.1
+
+* Update Datadog Operator chart for 1.34.0-rc.1.
 
 ## 2.34.0
 
