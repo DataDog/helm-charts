@@ -1,8 +1,20 @@
 # Datadog changelog
 
-## 3.291.3
+## 3.293.2
 
 * Stop rendering an empty `allowedFlexVolumes` list in the OpenShift SecurityContextConstraints of the agent. OpenShift drops the empty field from the stored object, so GitOps tools reported the SCC as permanently out of sync. The field had no effect because `flexVolume` is not in the allowed `volumes` list.
+
+## 3.293.1
+
+* Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.
+
+## 3.293.0
+
+* Add `datadog.networkMonitoring.connectionRollupEnabled` to render `network_config.enable_connection_rollup` in the system-probe ConfigMap, which aggregates short-lived connections that differ only by their ephemeral (client-side) port into a single rolled-up connection, reducing Cloud Network Monitoring cardinality (requires Agent 7.54.0+). Empty by default, so the Agent's own default applies and rendered manifests are unchanged unless the value is set.
+
+## 3.292.0
+
+* Grant the orchestrator explorer `list` and `watch` on `resource.k8s.io` `deviceclasses`, `resourceclaims` and `resourceslices`, so the Cluster Agent can collect Dynamic Resource Allocation (DRA) resources out of the box. The rule doesn't depend on the KSM core DRA rules, which apply only when KSM core is enabled and can be bound to a different service account.
 
 ## 3.291.2
 

@@ -1,6 +1,6 @@
 # Datadog Operator
 
-![Version: 2.34.0](https://img.shields.io/badge/Version-2.34.0-informational?style=flat-square) ![AppVersion: 1.33.0](https://img.shields.io/badge/AppVersion-1.33.0-informational?style=flat-square)
+![Version: 2.35.0-dev.7](https://img.shields.io/badge/Version-2.35.0--dev.7-informational?style=flat-square) ![AppVersion: 1.34.0-rc.1](https://img.shields.io/badge/AppVersion-1.34.0--rc.1-informational?style=flat-square)
 
 ## Values
 
@@ -14,6 +14,7 @@
 | clusterName | string | `nil` | Set a unique cluster name reporting from the Datadog Operator. |
 | clusterRole | object | `{"allowCreatePodsExec":false,"allowReadAllResources":false,"kubeletFineGrainedAuthorization":false}` | Set specific configuration for the cluster role |
 | collectOperatorMetrics | bool | `true` | Configures an openmetrics check to collect operator metrics |
+| commonLabels | object | `{}` | Labels to apply to all resources (rendered with tpl, so values can reference other values) |
 | containerSecurityContext | object | `{}` | A security context defines privileges and access control settings for a container. |
 | datadogAgent.enabled | bool | `true` | Enables Datadog Agent controller |
 | datadogAgentInternal.enabled | bool | `true` | Enables the Datadog Agent Internal controller |
@@ -43,11 +44,12 @@
 | deployment.annotations | object | `{}` | Allows setting additional annotations for the deployment resource |
 | dnsConfig | object | `{}` | Specify DNS configuration options for Datadog Operator PODs |
 | env | list | `[]` | Define any environment variables to be passed to the operator. |
+| envDict | object | `{}` | Set environment variables for the operator defined in a dict. A value is either a string or a map rendered as-is next to the variable name (for example `{valueFrom: {fieldRef: {fieldPath: status.hostIP}}}`). Dicts merge across values files, unlike `env`. Rendered after `env`, in alphabetical key order. Names are not deduplicated: a name also set in `env` or by the chart appears twice in the container spec, and the later entry (`envDict`) wins at runtime. |
 | fullnameOverride | string | `""` |  |
 | image.doNotCheckTag | bool | `false` | Permit skipping operator image tag compatibility with the chart. |
 | image.pullPolicy | string | `"IfNotPresent"` | Define the pullPolicy for Datadog Operator image |
-| image.repository | string | `"registry.datadoghq.com/operator"` | Repository to use for Datadog Operator image |
-| image.tag | string | `"1.33.0"` | Define the Datadog Operator version to use |
+| image.repository | string | `"registry.datadoghq.com/operator"` | Repository to use for Datadog Operator image. Rendered with `tpl`, so it can reference other values (for example `"{{ .Values.global.registry }}/operator"` when used as a subchart) |
+| image.tag | string | `"1.34.0-rc.1"` | Define the Datadog Operator version to use |
 | imagePullSecrets | list | `[]` | Datadog Operator repository pullSecret (ex: specify docker registry credentials) |
 | installCRDs | bool | `true` | Set to true to deploy the Datadog's CRDs |
 | introspection.enabled | bool | `false` | If true, enables introspection feature (beta). Requires v1.4.0+ |
@@ -59,6 +61,7 @@
 | nodeSelector | object | `{"kubernetes.io/os":"linux"}` | Allows to schedule Datadog Operator on specific nodes |
 | operatorMetricsEnabled | string | `"true"` | Enable forwarding of Datadog Operator metrics and events to Datadog. |
 | podAnnotations | object | `{}` | Allows setting additional annotations for Datadog Operator PODs |
+| podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget (minAvailable: 1) when replicaCount is greater than 1 |
 | podLabels | object | `{}` | Allows setting additional labels for for Datadog Operator PODs |
 | priorityClassName | string | `nil` | Allows setting the priority class name for Datadog Operator PODs |
 | rbac.create | bool | `true` | Specifies whether the RBAC resources should be created |
