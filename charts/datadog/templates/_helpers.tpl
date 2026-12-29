@@ -2504,6 +2504,18 @@ passwd
 {{- end -}}
 
 {{/*
+  Returns true if the GKE Autopilot host-passwd volume should be defined: only process containers
+  mount it, and only when process-passwd-volume-name selects it.
+*/}}
+{{- define "should-add-host-passwd-volume" -}}
+{{- if and (eq (include "should-add-host-path-for-etc-passwd" .) "true") (eq (include "process-checks-enabled" .) "true") (eq (include "process-passwd-volume-name" .) "host-passwd") -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
   Returns true if the host file /etc/group should be mounted, else return false.
 */}}
 {{- define "should-add-host-path-for-etc-group" -}}
