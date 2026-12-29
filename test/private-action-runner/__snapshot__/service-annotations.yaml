@@ -6,10 +6,10 @@ metadata:
   name: scripts-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.32.0
+    helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scripts-test
-    app.kubernetes.io/version: "v1.22.3"
+    app.kubernetes.io/version: "v1.22.4"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -92,10 +92,10 @@ metadata:
   name: scripts-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.32.0
+    helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scripts-test
-    app.kubernetes.io/version: "v1.22.3"
+    app.kubernetes.io/version: "v1.22.4"
     app.kubernetes.io/managed-by: Helm
 spec:
   minReadySeconds: 10
@@ -107,18 +107,18 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: private-action-runner-1.32.0
+        helm.sh/chart: private-action-runner-1.33.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: scripts-test
-        app.kubernetes.io/version: "v1.22.3"
+        app.kubernetes.io/version: "v1.22.4"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 9d9cf320de291a03860f68a5550aa3767c844b38bcb79c87b45e4a234afe78c5
+        checksum/values: fac5c2e11d4fae5f086b419f529b487fd22660f04bd898f114025844a0d1456c
     spec:
       serviceAccountName: scripts-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.3"
+          image: "gcr.io/datadoghq/private-action-runner:v1.22.4"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

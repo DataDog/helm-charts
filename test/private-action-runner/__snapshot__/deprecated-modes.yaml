@@ -6,10 +6,10 @@ metadata:
   name: deprecated-modes-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.32.0
+    helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: deprecated-modes-test
-    app.kubernetes.io/version: "v1.22.3"
+    app.kubernetes.io/version: "v1.22.4"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -89,10 +89,10 @@ metadata:
   name: deprecated-modes-test-private-action-runner
   namespace: datadog-agent
   labels:
-    helm.sh/chart: private-action-runner-1.32.0
+    helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: deprecated-modes-test
-    app.kubernetes.io/version: "v1.22.3"
+    app.kubernetes.io/version: "v1.22.4"
     app.kubernetes.io/managed-by: Helm
 spec:
   minReadySeconds: 10
@@ -104,18 +104,18 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: private-action-runner-1.32.0
+        helm.sh/chart: private-action-runner-1.33.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: deprecated-modes-test
-        app.kubernetes.io/version: "v1.22.3"
+        app.kubernetes.io/version: "v1.22.4"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: e965c9b372bb0b312dc0ddad7a128006a5f56e876e629f340354119c7abf9583
+        checksum/values: 0a99fe2f2d2cebe2227b51ce51e698ff52adb13e036edb90821ce043236fe255
     spec:
       serviceAccountName: deprecated-modes-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.3"
+          image: "gcr.io/datadoghq/private-action-runner:v1.22.4"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

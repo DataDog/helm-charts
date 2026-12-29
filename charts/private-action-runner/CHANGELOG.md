@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 1.33.0
+
+* Bump private actions runner version to v1.22.4!
+
 ## 1.32.0
 
 * Bump private actions runner version to v1.22.3!
