@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.294.0
+
+* Grant kube-state-metrics core `list` and `watch` on `datadoghq.com` `watermarkpodautoscalers`, in both the cluster-wide and the namespaced roles, so the Cluster Agent can collect WatermarkPodAutoscaler CR metrics for the `watermarkpodautoscaler` integration. The rule is generated from integrations-core `watermarkpodautoscaler/assets/kubernetes/crds.yaml`.
+
 ## 3.293.1
 
 * Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.

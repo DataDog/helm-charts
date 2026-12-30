@@ -1562,6 +1562,13 @@ rules:
       - list
       - watch
   - apiGroups:
+      - datadoghq.com
+    resources:
+      - watermarkpodautoscalers
+    verbs:
+      - list
+      - watch
+  - apiGroups:
       - crd.k8s.amazonaws.com
     resources:
       - eniconfigs
