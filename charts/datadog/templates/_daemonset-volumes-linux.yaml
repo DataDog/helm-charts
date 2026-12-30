@@ -26,6 +26,9 @@
 - name: pod-resources-socket
   hostPath:
     path: {{ .Values.datadog.kubelet.podResourcesSocketDir }}
+- name: device-plugins-socket
+  hostPath:
+    path: /var/lib/kubelet/device-plugins
 - name: host-var-run-cdi
   hostPath:
     path: /var/run/cdi

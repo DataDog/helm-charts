@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.293.2
+
+* Mount the kubelet device plugins socket directory (`/var/lib/kubelet/device-plugins`) into the Agent container when `datadog.gpuMonitoring.enabled` is true (not on GKE Autopilot or GDC), so that the Agent can read the health of GPUs from the device plugin. Without it, the `unhealthy` reason of `gpu.device.unavailable` only reflects NVML recovery actions.
+
 ## 3.293.1
 
 * Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.
