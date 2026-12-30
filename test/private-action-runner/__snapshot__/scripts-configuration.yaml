@@ -9,7 +9,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scripts-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -47,7 +47,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scripts-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
   annotations:
     checksum/scripts: 4851b03137485a89f46dace45318681a71dfca1317a040de2cb69d36929bd9f7
@@ -115,7 +115,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: scripts-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   minReadySeconds: 10
@@ -130,15 +130,15 @@ spec:
         helm.sh/chart: private-action-runner-1.33.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: scripts-test
-        app.kubernetes.io/version: "v1.22.4"
+        app.kubernetes.io/version: "v1.23.0"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 67a52a6d28ac0d2fdc70eaa935d8315604f52ad29d51fc41d983f28f5553763d
+        checksum/values: 1e11a1f3186fdd40d05946f92055982f8c55a3c3c2c84ce21d27f4245ea1b122
     spec:
       serviceAccountName: scripts-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.4"
+          image: "gcr.io/datadoghq/private-action-runner:v1.23.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

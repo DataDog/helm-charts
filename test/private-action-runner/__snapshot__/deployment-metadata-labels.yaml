@@ -9,7 +9,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: deployment-metadata-labels-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -92,7 +92,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: deployment-metadata-labels-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
     custom-label: custom-value
     environment: production
@@ -109,15 +109,15 @@ spec:
         helm.sh/chart: private-action-runner-1.33.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: deployment-metadata-labels-test
-        app.kubernetes.io/version: "v1.22.4"
+        app.kubernetes.io/version: "v1.23.0"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 4e39d41b926cdb69a7a004e52119562c9f272a415fa8ec49667ec2e521c93836
+        checksum/values: 500696ffc0851ce57bb8b0d488bc803012ded356be7a826c96dc6f007aad761a
     spec:
       serviceAccountName: deployment-metadata-labels-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.4"
+          image: "gcr.io/datadoghq/private-action-runner:v1.23.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

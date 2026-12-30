@@ -2,7 +2,7 @@
 
 ## 1.33.0
 
-* Bump private actions runner version to v1.22.4!
+* Bump private actions runner version to v1.23.0!
 
 ## 1.32.0
 

@@ -4,7 +4,7 @@ description: Datadog Private Action Runner
 
 type: application
 version: 1.33.0
-appVersion: "v1.22.4"
+appVersion: "v1.23.0"
 keywords:
     - app builder
     - workflow automation

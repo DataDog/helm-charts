@@ -9,7 +9,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: default-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: private-action-runner/templates/secrets.yaml
@@ -92,7 +92,7 @@ metadata:
     helm.sh/chart: private-action-runner-1.33.0
     app.kubernetes.io/name: private-action-runner
     app.kubernetes.io/instance: default-test
-    app.kubernetes.io/version: "v1.22.4"
+    app.kubernetes.io/version: "v1.23.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   minReadySeconds: 10
@@ -107,15 +107,15 @@ spec:
         helm.sh/chart: private-action-runner-1.33.0
         app.kubernetes.io/name: private-action-runner
         app.kubernetes.io/instance: default-test
-        app.kubernetes.io/version: "v1.22.4"
+        app.kubernetes.io/version: "v1.23.0"
         app.kubernetes.io/managed-by: Helm
       annotations:
-        checksum/values: 0a99fe2f2d2cebe2227b51ce51e698ff52adb13e036edb90821ce043236fe255
+        checksum/values: 2f548f22adb90ab5a30dfa1b3561c387287f70139724f3e9dac8ea2ddf5ccb16
     spec:
       serviceAccountName: default-test-private-action-runner
       containers:
         - name: runner
-          image: "gcr.io/datadoghq/private-action-runner:v1.22.4"
+          image: "gcr.io/datadoghq/private-action-runner:v1.23.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
