@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.28.0-dev.2
+
+* [datadog-crds] Add crds.labels ([#3194](https://github.com/DataDog/helm-charts/pull/3194)).
+
+## 2.28.0-dev.1
+
+* Update CRDs from Datadog Operator v1.34.0-rc.1 release candidate tag.
+
 ## 2.27.0
 
 * Update CRDs from Datadog Operator v1.33.0.

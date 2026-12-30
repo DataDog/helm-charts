@@ -471,6 +471,11 @@ spec:
                   additionalProperties:
                     type: string
                   type: object
+                args:
+                  items:
+                    type: string
+                  type: array
+                  x-kubernetes-list-type: atomic
                 autoscaling:
                   properties:
                     behavior:
@@ -2151,6 +2156,12 @@ spec:
                   type: object
                 service:
                   properties:
+                    trafficDistribution:
+                      enum:
+                        - PreferClose
+                        - PreferSameZone
+                        - PreferSameNode
+                      type: string
                     type:
                       default: ClusterIP
                       enum:

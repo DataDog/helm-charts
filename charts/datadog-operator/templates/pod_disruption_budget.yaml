@@ -1,4 +1,4 @@
-{{- if gt (int .Values.replicaCount) 1 -}}
+{{- if and (ne (toString (dig "enabled" true (default dict .Values.podDisruptionBudget))) "false") (gt (int .Values.replicaCount) 1) -}}
 apiVersion: {{ template "policy.poddisruptionbudget.apiVersion" . }}
 kind: PodDisruptionBudget
 metadata:

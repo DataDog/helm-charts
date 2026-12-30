@@ -5,6 +5,8 @@
 crds:
   # crds.annotations -- Annotations to add to all CRD resources. Useful for tools like ArgoCD that require specific annotations on CRDs
   annotations: {}
+  # crds.labels -- Labels to add to all CRD resources (rendered with tpl)
+  labels: {}
   # crds.datadogMetrics -- Set to true to deploy the DatadogMetrics CRD
   datadogMetrics: false
   # crds.datadogAgents -- Set to true to deploy the DatadogAgents CRD

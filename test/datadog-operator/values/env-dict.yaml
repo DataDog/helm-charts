@@ -1,0 +1,11 @@
+env:
+  - name: FROM_LIST
+    value: "list"
+envDict:
+  FROM_DICT: dict
+  DD_STATE_POLLING_ENABLED: "false"
+  DD_DEFAULT_DATA_PLANE_LINUX_ENABLED: "false"
+  DD_AGENT_HOST:
+    valueFrom:
+      fieldRef:
+        fieldPath: status.hostIP

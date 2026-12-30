@@ -624,6 +624,7 @@ rules:
 - apiGroups:
   - resource.k8s.io
   resources:
+  - deviceclasses
   - devicetaintrules
   - resourceclaims
   - resourceslices

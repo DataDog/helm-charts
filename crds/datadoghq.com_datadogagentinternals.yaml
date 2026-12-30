@@ -1026,6 +1026,11 @@ spec:
                       type: object
                     gpu:
                       properties:
+                        driverEvents:
+                          properties:
+                            enabled:
+                              type: boolean
+                          type: object
                         enabled:
                           type: boolean
                         patchCgroupPermissions:
@@ -4718,6 +4723,21 @@ spec:
                       format: int32
                       type: integer
                   type: object
+                clusterChecksRunnerGroups:
+                  items:
+                    properties:
+                      activatedAt:
+                        format: date-time
+                        type: string
+                      name:
+                        type: string
+                    required:
+                      - name
+                    type: object
+                  type: array
+                  x-kubernetes-list-map-keys:
+                    - name
+                  x-kubernetes-list-type: map
                 conditions:
                   items:
                     properties:
@@ -5774,6 +5794,11 @@ spec:
                           type: object
                         gpu:
                           properties:
+                            driverEvents:
+                              properties:
+                                enabled:
+                                  type: boolean
+                              type: object
                             enabled:
                               type: boolean
                             patchCgroupPermissions:
