@@ -2302,8 +2302,8 @@ spec:
               mountPropagation: None
               name: cgroups
               readOnly: true
-            - mountPath: /etc/passwd
-              name: passwd
+            - mountPath: /host/etc/passwd
+              name: host-passwd
               readOnly: true
             - mountPath: /opt/datadog-agent/run
               name: datadogrun
@@ -2409,8 +2409,8 @@ spec:
               mountPropagation: None
               name: cgroups
               readOnly: true
-            - mountPath: /etc/passwd
-              name: passwd
+            - mountPath: /host/etc/passwd
+              name: host-passwd
               readOnly: true
             - mountPath: /host/proc
               mountPropagation: None
@@ -2863,6 +2863,9 @@ spec:
         - hostPath:
             path: /etc/passwd
           name: passwd
+        - hostPath:
+            path: /etc/passwd
+          name: host-passwd
         - hostPath:
             path: /var/run/containerd
           name: runtimesocketdir

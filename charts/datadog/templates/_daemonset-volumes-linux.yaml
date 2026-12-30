@@ -191,6 +191,11 @@
     path: /etc/passwd
   name: passwd
 {{- end }}
+{{- if eq (include "should-add-host-passwd-volume" .) "true" }}
+- hostPath:
+    path: /etc/passwd
+  name: host-passwd
+{{- end }}
 {{- if or (and (eq (include "should-enable-system-probe" .) "true") (or .Values.datadog.securityAgent.runtime.enabled .Values.datadog.serviceMonitoring.enabled .Values.datadog.gpuMonitoring.enabled)) (and (eq (include "should-enable-security-agent" .) "true") .Values.datadog.securityAgent.compliance.enabled) (eq (include "should-enable-compliance-in-system-probe" .) "true") (and (eq (include "should-mount-host-root-for-sbom-host" .) "true") (ne (include "agents-volumes-define-hostroot" .) "true")) }}
 - hostPath:
     path: /
