@@ -48,6 +48,7 @@ jobs:
             echo "mark_as_latest=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Run chart-releaser
+        id: cr
         uses: helm/chart-releaser-action@cae68fefc6b5f367a0275617c9f83181ba54714f # v1.7.0
         with:
           skip_existing: true # Ignore chart changes when version was not updated (documentation)
@@ -55,3 +56,13 @@ jobs:
         env:
           CR_TOKEN: '${{ steps.octo-sts.outputs.token }}'
           CR_GENERATE_RELEASE_NOTES: true
+      - name: Update release notes since the chart's previous release
+        if: steps.cr.outputs.changed_charts != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CHANGED_CHARTS: ${{ steps.cr.outputs.changed_charts }}
+        with:
+          github-token: ${{ steps.octo-sts.outputs.token }}
+          script: |
+            const { updateReleaseNotes } = require('./.github/scripts/chart-release-notes');
+            await updateReleaseNotes({ github, context, core, changedCharts: process.env.CHANGED_CHARTS });
