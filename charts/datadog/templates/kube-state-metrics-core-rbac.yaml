@@ -111,6 +111,15 @@ rules:
   - list
   - watch
 {{- end }}
+# BEGIN crd-integration:watermarkpodautoscaler/ksm-namespaced  (generated, do not edit)
+- apiGroups:
+  - datadoghq.com
+  resources:
+  - watermarkpodautoscalers
+  verbs:
+  - list
+  - watch
+# END crd-integration:watermarkpodautoscaler/ksm-namespaced
 {{- range .Values.datadog.kubeStateMetricsCore.collectCrMetrics }}
 - apiGroups:
     - {{ .groupVersionKind.group }}
@@ -347,6 +356,15 @@ rules:
   verbs:
     - list
     - watch
+# BEGIN crd-integration:watermarkpodautoscaler/ksm  (generated, do not edit)
+- apiGroups:
+  - datadoghq.com
+  resources:
+  - watermarkpodautoscalers
+  verbs:
+  - list
+  - watch
+# END crd-integration:watermarkpodautoscaler/ksm
 {{- range .Values.datadog.kubeStateMetricsCore.collectCrMetrics }}
 - apiGroups:
     - {{ .groupVersionKind.group }}
