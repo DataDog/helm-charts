@@ -1,0 +1,19 @@
+datadog:
+  apiKey: "00000000000000000000000000000000"
+  appKey: "0000000000000000000000000000000000000000"
+  kueue:
+    enabled: true
+  kaiScheduler:
+    enabled: true
+  gpuTopology:
+    enabled: true
+    assumedTolerations:
+      - key: dedicated
+        operator: Equal
+        value: gpu
+        effect: NoSchedule
+clusterAgent:
+  image:
+    # The first Cluster Agent with the gpu_topology check (7.88.0) is
+    # not published yet, so skip the version gate and install the default image.
+    doNotCheckTag: true

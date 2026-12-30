@@ -75,6 +75,15 @@ rules:
   verbs:
   - list
   - watch
+{{- if eq (include "should-enable-gpu-topology" .) "true" }}
+- apiGroups:  # gpu_topology check
+  - "kai.scheduler"
+  resources:
+  - topologies
+  verbs:
+  - list
+  - watch
+{{- end }}
 {{- end }}
 {{- if eq (include "should-enable-kueue" .) "true" }}
 - apiGroups:
@@ -84,6 +93,9 @@ rules:
   - localqueues
   - resourceflavors
   - workloads
+{{- if eq (include "should-enable-gpu-topology" .) "true" }}
+  - topologies  # gpu_topology check
+{{- end }}
   verbs:
   - list
   - watch
