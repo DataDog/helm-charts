@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0-dev.8
+
+* Update Datadog Operator chart for 1.34.0-rc.2.
+
 ## 2.35.0-dev.7
 
 * Update `datadog-crds` dependency to 2.28.0-dev.2, which adds `crds.labels` (set through `datadogCRDs.crds.labels`).
