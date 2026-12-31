@@ -1859,6 +1859,19 @@ false
 {{- end -}}
 
 {{/*
+Return "true" when the user already sets the env var "name" on a node Agent container, through datadog.env,
+datadog.envDict, or the env and envDict of the container's own values ("container"). A chart default for that variable
+must then be left out, so that the container doesn't get it twice.
+*/}}
+{{- define "user-defines-env" -}}
+{{- $names := concat (keys (.root.Values.datadog.envDict | default dict)) (keys (.container.envDict | default dict)) -}}
+{{- range concat (.root.Values.datadog.env | default list) (.container.env | default list) -}}
+{{- $names = append $names .name -}}
+{{- end -}}
+{{- has .name $names -}}
+{{- end -}}
+
+{{/*
 Returns env vars correctly quoted and valueFrom respected
 */}}
 {{- define "additional-env-entries" -}}
