@@ -78,6 +78,14 @@
       valueFrom:
         fieldRef:
           fieldPath: metadata.name
+    {{- if ne (include "user-defines-env" (dict "name" "DD_KUBERNETES_KUBELET_NODENAME" "root" . "container" .Values.agents.containers.agent)) "true" }}
+    # The node name, for the Agent to resolve its hostname without querying the kubelet, which isn't always reachable yet
+    # on a new node.
+    - name: DD_KUBERNETES_KUBELET_NODENAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+    {{- end }}
     {{- include "jemalloc-disable-env" . | nindent 4 }}
     {{- include "containers-common-env" . | nindent 4 }}
     {{- include "configstream-consumer-env" . | nindent 4 }}

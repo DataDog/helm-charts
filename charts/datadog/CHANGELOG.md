@@ -1,5 +1,9 @@
 # Datadog changelog
 
+## 3.294.0
+
+* Add the `DD_KUBERNETES_KUBELET_NODENAME` environment variable, from `spec.nodeName`, to the DaemonSet `agent` container. Agent 7.89.0+ uses it to resolve its hostname without querying the kubelet, which isn't always reachable yet when the Agent starts on a new node. The chart doesn't add it when `datadog.env`, `datadog.envDict`, `agents.containers.agent.env`, or `agents.containers.agent.envDict` already defines it.
+
 ## 3.293.1
 
 * Update `fips.image.tag` to `1.1.37` fixing CVEs and updating packages.
