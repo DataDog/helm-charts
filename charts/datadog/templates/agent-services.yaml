@@ -122,6 +122,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
 {{ include "datadog.labels" . | indent 4 }}
+  {{- with .Values.otelAgentGateway.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   type: {{ .Values.otelAgentGateway.service.type | default "ClusterIP"}}
   selector:

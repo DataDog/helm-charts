@@ -34,6 +34,9 @@ datadog:
             exporters: [otlp]
 otelAgentGateway:
   enabled: true
+  service:
+    annotations:
+      example.com/gateway: "true"
   deploymentAnnotations:
     key1: "value1"
   ports:
